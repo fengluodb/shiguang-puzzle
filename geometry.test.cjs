@@ -66,3 +66,28 @@ for (const size of [4, 6, 8, 10]) {
     }
   });
 }
+
+test('36-piece phone layout keeps four lanes and leaves central working space', () => {
+  const { phoneScale, fingerLift } = require('./geometry.js');
+  for (const [w, h] of [
+    [355, 480],
+    [370, 657],
+    [410, 745],
+    [824, 270],
+  ]) {
+    const groups = Array.from({ length: 36 }, (_, i) => piece(i));
+    spread(groups, 6, w / h, true);
+    const xs = groups.map(({ ids: [i], x }) => x + (i % 6) + 0.5);
+    const ys = groups.map(({ ids: [i], y }) => y + Math.floor(i / 6) + 0.5);
+    const across = w < h ? xs : ys;
+    assert.equal(new Set(across.map((x) => x.toFixed(2))).size, 4);
+    for (let i = 0; i < groups.length; i++)
+      for (let j = 0; j < i; j++) {
+        assert(Math.max(Math.abs(xs[i] - xs[j]), Math.abs(ys[i] - ys[j])) > 1.4);
+      }
+    const px = phoneScale(w, h);
+    assert(px >= 54);
+    assert(fingerLift(px) - px * 0.68 >= 25);
+    if (w >= 350 && h > w) assert(px >= 57 && px * 5.76 < w);
+  }
+});

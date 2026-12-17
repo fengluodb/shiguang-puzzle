@@ -1568,3 +1568,24 @@ nav .current:before {
     padding: 2px;
   }
 }
+
+/* Position on the longer axis of the free table, outside the play area. */
+#scrollGuide {
+  position: absolute;
+  pointer-events: none;
+  background: #7f826729;
+  border-radius: 5px;
+}
+#scrollGuide.vertical {
+  inset: 18px 4px 18px auto;
+  width: 4px;
+}
+#scrollGuide.horizontal {
+  inset: auto 18px 4px 18px;
+  height: 4px;
+}
+#scrollGuide i {
+  position: absolute;
+  border-radius: inherit;
+  background: #547865ad;
+}

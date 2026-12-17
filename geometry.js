@@ -72,7 +72,24 @@ function limits(g, size) {
   }
   return { l, t, r, b, w: r - l, h: b - t };
 }
-function spread(groups, size, ratio) {
+// Keep four lanes across the short axis on a phone and leave room to join
+// pieces in the middle. Only lay out loose pieces, never split a cluster.
+function spread(groups, size, ratio, phone = false) {
+  if (phone && size === 6 && groups.every((g) => g.ids.length === 1)) {
+    let k = 0;
+    for (let row = 0; row < 11; row++) {
+      for (let col = 0; col < 4; col++) {
+        if (row >= 3 && row <= 6 && (col === 1 || col === 2)) continue;
+        const g = groups[k++],
+          i = g.ids[0];
+        const across = (col - 1.5) * 1.44;
+        const along = (row - 5) * 1.44;
+        g.x = (ratio <= 1 ? across : along) - 0.5 - (i % size);
+        g.y = (ratio <= 1 ? along : across) - 0.5 - Math.floor(i / size);
+      }
+    }
+    return;
+  }
   // Arrange intact assemblies in the centre, then fill the outside with singles.
   const single = groups.filter((g) => g.ids.length === 1);
   const built = groups.filter((g) => g.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length);
@@ -143,5 +160,22 @@ function spread(groups, size, ratio) {
   });
 }
 
+// CSS pixels, independent of device pixel ratio. An extra finger-width gap
+// below the tab keeps the touched piece visible even when zoomed in.
+function fingerLift(scale) {
+  return Math.min(112, Math.max(54, scale * 0.68 + 26));
+}
+function phoneScale(width, height) {
+  return Math.min(78, Math.max(54, (Math.min(width, height) - 16) / (4 * 1.44)));
+}
 if (typeof module !== 'undefined')
-  module.exports = { shape, neighbours, connections, joinGroups, limits, spread };
+  module.exports = {
+    shape,
+    neighbours,
+    connections,
+    joinGroups,
+    limits,
+    spread,
+    phoneScale,
+    fingerLift,
+  };

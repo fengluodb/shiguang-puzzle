@@ -5,14 +5,14 @@ function mountDesk() {
     '<div class="summary"><span>自由拼图 · ' +
     n * n +
     ' 片</span><div class="track"><div id="bar"></div></div><span id="joins"></span></div>' +
-    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas></div>' +
+    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><div id="scrollGuide" hidden><i></i></div></div>' +
     '<div id="instruction" role="status"></div><div class="tools flex">' +
     [
       ['eye', '原图', 'preview()'],
       ['bulb', '提示', 'desk.suggest()'],
       ['undo', '撤回', 'desk.undo()'],
       ['shuffle', '整理', 'desk.tidy()'],
-      ['fit', '全览', 'desk.fit()'],
+      ['fit', '全览', 'desk.toggleView()'],
       ['minus', '缩小', 'desk.zoom(1/1.42)'],
       ['plus', '放大', 'desk.zoom()'],
     ]
@@ -48,6 +48,11 @@ function mountDesk() {
     stamp = 0,
     winningTimer,
     saveTimer;
+  const scrollGuide = $('scrollGuide');
+  let phone = false,
+    overview = false,
+    previousView = null;
+  const largeMode = () => phone && size === 6;
   let groups = job.groups || job.order.map((i) => ({ ids: [i], x: 0, y: 0 }));
   const localPaths = paths.map((p) => {
     const q = new Path2D();
@@ -98,6 +103,10 @@ function mountDesk() {
     $('bar').style.width = (100 * joins) / (total - 1) + '%';
     $('tool-undo').disabled = !history.length || finished;
     $('tool-bulb').classList.toggle('selected', !!suggestion);
+    const viewButton = $('tool-fit');
+    const back = largeMode() && overview;
+    viewButton.innerHTML = ic(back ? 'zoom' : 'fit') + (back ? '大块' : '全览');
+    viewButton.title = back ? '返回大块视图' : '全览 (0)';
     status.textContent =
       msg ||
       (finished
@@ -106,11 +115,13 @@ function mountDesk() {
           ? '把两处金色圆点对齐，松手拼合'
           : choice
             ? '已选中 ' + choice.ids.length + ' 片 · 拖动任意一片可移动整组'
-            : joins
-              ? matchMedia('(pointer:fine)').matches
-                ? '拖动空白处平移，滚轮缩放，按住空格看原图'
-                : '拖动空白处平移，双指缩放桌面'
-              : '拖动相邻碎片，出现绿边时松手');
+            : largeMode() && !overview
+              ? '滑动空白处找碎片 · 拖动时拼块会浮在指尖上方'
+              : joins
+                ? matchMedia('(pointer:fine)').matches
+                  ? '拖动空白处平移，滚轮缩放，按住空格看原图'
+                  : '拖动空白处平移，双指缩放桌面'
+                : '拖动相邻碎片，出现绿边时松手');
   }
   function extent() {
     let l = Infinity,
@@ -130,29 +141,44 @@ function mountDesk() {
       z: Math.min((width - 22) / (r - l + 0.44), (height - 22) / (b - t + 0.44)),
     };
   }
+  function closeView(all) {
+    return largeMode() ? { ...all, z: Math.max(all.z, phoneScale(width, height)) } : all;
+  }
   function resize() {
     if (disposed) return;
     cancel();
     width = field.clientWidth;
     height = field.clientHeight;
+    phone = matchMedia('(any-pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700;
     dpr = Math.min(devicePixelRatio || 1, 2, 2600 / Math.max(width, height));
     field.width = Math.round(width * dpr);
     field.height = Math.round(height * dpr);
     if (!job.groups) {
-      spread(groups, size, width / height);
+      spread(groups, size, width / height, phone);
       job.groups = groups;
     }
     const all = extent();
     base = all.z;
+    previousView = null;
+    overview = false;
     if (!ready && job.view && Math.abs(job.view.r - width / height) < 0.05) {
-      cam = { x: job.view.x, y: job.view.y, z: base * job.view.zoom };
-    } else cam = all;
+      const saved = job.view;
+      overview = largeMode() && !!saved.overview;
+      const z = base * saved.zoom;
+      // Upgrade an old all-pieces view without rearranging saved assemblies.
+      cam = {
+        x: saved.x,
+        y: saved.y,
+        z: largeMode() && saved.overview === undefined ? Math.max(z, phoneScale(width, height)) : z,
+      };
+    } else cam = closeView(all);
+    update();
     schedule();
   }
   function persist() {
     if (disposed || finished || !ready || action?.moving) return;
     job.groups = groups;
-    job.view = { x: cam.x, y: cam.y, r: width / height, zoom: cam.z / extent().z };
+    job.view = { x: cam.x, y: cam.y, r: width / height, zoom: cam.z / extent().z, overview };
     job.ts = Date.now();
     data.jobs[byKey] = job;
     save();
@@ -166,12 +192,30 @@ function mountDesk() {
   }
   function fit() {
     if (!ready || finished || action || touches.size) return;
+    if (largeMode() && !overview) previousView = { ...cam };
+    overview = largeMode();
     cam = extent();
     base = cam.z;
+    update();
+    schedule();
+    persist();
+  }
+  function toggleView() {
+    if (!ready || finished || action || touches.size) return;
+    if (!overview) return fit();
+    cam = previousView || closeView(extent());
+    overview = false;
+    previousView = null;
+    update();
     schedule();
     persist();
   }
   function zoomAround(at, z, from = at, old = cam) {
+    if (overview) {
+      overview = false;
+      previousView = null;
+      update();
+    }
     const next = Math.max(base * 0.46, Math.min(Math.max(235, base * 3), z));
     cam = {
       x: old.x + (from.x - width / 2) / old.z - (at.x - width / 2) / next,
@@ -198,7 +242,7 @@ function mountDesk() {
   function world(p) {
     return { x: cam.x + (p.x - width / 2) / cam.z, y: cam.y + (p.y - height / 2) / cam.z };
   }
-  function hit(p) {
+  function hit(p, touch = false) {
     const w = world(p);
     ctx.resetTransform();
     for (let k = groups.length - 1; k >= 0; k--) {
@@ -214,6 +258,23 @@ function mountDesk() {
         ctx.isPointInPath(border, x, y)
       )
         return g;
+    }
+    // True contours always win. A small halo helps catch narrow tabs.
+    if (touch) {
+      let best = null,
+        distance = Math.min(0.63, 0.5 + 6 / cam.z);
+      for (const g of groups)
+        for (const i of g.ids) {
+          const d = Math.hypot(
+            w.x - g.x - (i % size) - 0.5,
+            w.y - g.y - Math.floor(i / size) - 0.5,
+          );
+          if (d < distance) {
+            distance = d;
+            best = g;
+          }
+        }
+      return best;
     }
     return null;
   }
@@ -233,12 +294,37 @@ function mountDesk() {
   function schedule() {
     if (!frame && !disposed) frame = requestAnimationFrame(paint);
   }
+  function showRange() {
+    if (!largeMode() || finished) {
+      scrollGuide.hidden = true;
+      return;
+    }
+    const vertical = height >= width;
+    const axis = vertical ? 'y' : 'x';
+    const half = (vertical ? height : width) / (2 * cam.z);
+    const mid = cam[axis];
+    let low = mid - half,
+      high = mid + half;
+    for (const g of groups) {
+      const b = union(g).box;
+      low = Math.min(low, g[axis] + (vertical ? b.t : b.l) - 0.2);
+      high = Math.max(high, g[axis] + (vertical ? b.b : b.r) + 0.2);
+    }
+    scrollGuide.hidden = high - low < 2 * half + 0.08;
+    if (scrollGuide.hidden) return;
+    scrollGuide.className = vertical ? 'vertical' : 'horizontal';
+    const start = ((mid - half - low) * 100) / (high - low);
+    const end = ((high - mid - half) * 100) / (high - low);
+    scrollGuide.firstChild.style.inset = vertical
+      ? start + '% 0 ' + end + '%'
+      : '0 ' + end + '% 0 ' + start + '%';
+  }
   function paint(now) {
     frame = 0;
     if (!ready || disposed) return;
-    const held = action?.moving && action.g,
-      near = held && target(held);
-    if (held && action.p) {
+    const held = action?.moving && action.g;
+    showRange();
+    if (held && action.p && !(action.lift && target(held))) {
       const speed = (v, max) =>
         v < 18
           ? -Math.min(4, (18 - v) * 0.19)
@@ -246,7 +332,9 @@ function mountDesk() {
             ? Math.min(4, (v - max + 18) * 0.19)
             : 0;
       const dx = speed(action.p.x, width),
-        dy = speed(action.p.y, height);
+        dy = action.lift
+          ? speed(action.finger.y - action.lift, height - action.lift)
+          : speed(action.p.y, height);
       if (dx || dy) {
         cam.x += dx / cam.z;
         cam.y += dy / cam.z;
@@ -255,6 +343,7 @@ function mountDesk() {
         schedule();
       }
     }
+    const near = held && target(held);
     ctx.resetTransform();
     ctx.clearRect(0, 0, field.width, field.height);
     ctx.setTransform(
@@ -279,7 +368,9 @@ function mountDesk() {
         continue;
       const { tile, px } = raster(g);
       ctx.save();
-      ctx.translate(g.x, g.y);
+      // Show the actual snapped position before release.
+      const projected = g === held && near && action.lift ? near.g : g;
+      ctx.translate(projected.x, projected.y);
       if (g === held) {
         ctx.shadowColor = '#291c0b52';
         ctx.shadowBlur = 9 * dpr;
@@ -294,6 +385,20 @@ function mountDesk() {
         ring(border, '#fffdf6', 3.5);
         ring(border, '#50745b', 1.3);
       }
+      ctx.restore();
+    }
+    if (held && action.lift && !near && action.finger.y - action.p.y > cam.z * 0.7) {
+      const start = world(action.p),
+        end = world(action.finger);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#315e4fd9';
+      ctx.lineWidth = 2 / cam.z;
+      ctx.setLineDash([2 / cam.z, 5 / cam.z]);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y + 0.69);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
       ctx.restore();
     }
     if (bright) schedule();
@@ -326,15 +431,26 @@ function mountDesk() {
     groups = JSON.parse(history.pop());
     job.groups = groups;
     choice = suggestion = flash = null;
-    fit();
+    if (largeMode()) {
+      previousView = null;
+      overview = false;
+      schedule();
+      persist();
+    } else fit();
     update('已撤回上一次操作');
   }
   function tidy() {
     if (!ready || action || finished) return;
     remember(snapshot());
     choice = suggestion = flash = null;
-    spread(groups, size, width / height);
-    fit();
+    spread(groups, size, width / height, phone);
+    previousView = null;
+    overview = false;
+    const all = extent();
+    base = all.z;
+    cam = closeView(all);
+    schedule();
+    persist();
     update('已整理桌面，拼好的组合保持不变');
   }
   function suggest() {
@@ -363,7 +479,23 @@ function mountDesk() {
       groups.splice(groups.indexOf(q), 1);
       groups.push(q);
     }
-    fit();
+    if (largeMode()) {
+      const a = { x: from.x + (i % size) + 0.5, y: from.y + Math.floor(i / size) + 0.5 };
+      const b = { x: g.x + (j % size) + 0.5, y: g.y + Math.floor(j / size) + 0.5 };
+      cam = {
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        z: Math.min(
+          Math.max(cam.z, phoneScale(width, height)),
+          (width - 20) / (Math.abs(a.x - b.x) + 1.4),
+          (height - 20) / (Math.abs(a.y - b.y) + 1.4),
+        ),
+      };
+      overview = false;
+      previousView = null;
+      schedule();
+      persist();
+    } else fit();
     update();
   }
   function drop(g) {
@@ -417,7 +549,7 @@ function mountDesk() {
   function move(p) {
     const dx = p.x - action.start.x,
       dy = p.y - action.start.y;
-    if (!action.moving && Math.hypot(dx, dy) < 4) return;
+    if (!action.moving && Math.hypot(dx, dy) < (action.touch ? 7 : 4)) return;
     const g = action.g;
     if (!action.moving && g) {
       action.before = snapshot();
@@ -431,12 +563,27 @@ function mountDesk() {
     action.moving = true;
     action.p = p;
     if (g) {
-      const pos = world(p);
+      if (action.lift) {
+        action.finger = p;
+        // Move the real grab point, so the outline, snap test and drop
+        // all use the same coordinates. The canvas captures the finger
+        // below its lower edge as well.
+        const margin = Math.min(cam.z * 0.62, height * 0.18);
+        action.p = { x: p.x, y: Math.max(margin, Math.min(height - margin, p.y - action.lift)) };
+      }
+      const pos = world(action.p);
       g.x = pos.x - action.offset.x;
       g.y = pos.y - action.offset.y;
     } else {
       cam.x = action.camera.x - dx / cam.z;
       cam.y = action.camera.y - dy / cam.z;
+      // Small sideways drift should not hide the outer lanes while scrolling.
+      if (largeMode() && !overview) {
+        if (Math.abs(cam.z - phoneScale(width, height)) < 0.01) {
+          if (width <= height && Math.abs(dx) < Math.abs(dy) * 0.35) cam.x = action.camera.x;
+          if (width > height && Math.abs(dy) < Math.abs(dx) * 0.35) cam.y = action.camera.y;
+        }
+      }
     }
     schedule();
   }
@@ -447,9 +594,25 @@ function mountDesk() {
     const p = point(e);
     touches.set(e.pointerId, p);
     if (touches.size === 1) {
-      const g = hit(p),
+      const touch = phone && e.pointerType === 'touch';
+      const g = hit(p, touch),
         w = world(p);
-      action = { start: p, camera: { ...cam }, g, offset: g && { x: w.x - g.x, y: w.y - g.y } };
+      let offset = g && { x: w.x - g.x, y: w.y - g.y };
+      if (g && touch) {
+        // Anchor at the nearest piece centre, even for an off-centre grip.
+        const distance = (i) =>
+          Math.hypot(offset.x - (i % size) - 0.5, offset.y - Math.floor(i / size) - 0.5);
+        const i = g.ids.reduce((a, b) => (distance(a) < distance(b) ? a : b));
+        offset = { x: (i % size) + 0.5, y: Math.floor(i / size) + 0.5 };
+      }
+      action = {
+        start: p,
+        camera: { ...cam },
+        g,
+        offset,
+        touch,
+        lift: touch && g ? fingerLift(cam.z) : 0,
+      };
     } else if (touches.size === 2) {
       if (action?.moving && action.g) {
         groups = JSON.parse(action.before);
@@ -546,5 +709,5 @@ function mountDesk() {
     persist();
   };
   photo.src = images[id];
-  return { dispose, suggest, undo, fit, zoom, tidy, busy: () => !!touches.size };
+  return { dispose, suggest, undo, fit, toggleView, zoom, tidy, busy: () => !!touches.size };
 }

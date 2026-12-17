@@ -12,11 +12,11 @@ function embed(source) {
 }
 const game = read('index.html')
   .replace(
-    /<link rel="stylesheet" href="style.css"\s*\/?>/,
+    /<link rel="stylesheet" href="style\.css(?:\?v=\d+)?"\s*\/?>/,
     () => '<style>' + read('style.css') + '</style>',
   )
   .replace(
-    /<script src="([\w.-]+)"><\/script>/g,
+    /<script src="([\w.-]+)(?:\?v=\d+)?"><\/script>/g,
     (_, file) => '<script>' + embed(read(file)) + '</script>',
   );
 if (!game.includes('data:image/jpeg;base64,') || game.includes('<script src='))
