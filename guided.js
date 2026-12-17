@@ -83,8 +83,17 @@ function pieceCanvas(i) {
   ctx.restore();
   ctx.clip(paths[i]);
   ctx.drawImage(art, 0, 0, 1000, 1000);
+  ctx.save();
+  ctx.translate(0.009 * u, 0.014 * u);
+  ctx.strokeStyle = '#fff6dcbd';
+  ctx.lineWidth = 0.028 * u;
+  ctx.stroke(paths[i]);
+  ctx.translate(-0.018 * u, -0.027 * u);
+  ctx.strokeStyle = '#41200944';
+  ctx.stroke(paths[i]);
+  ctx.restore();
   ctx.strokeStyle = '#ffffffaf';
-  ctx.lineWidth = 0.023 * u;
+  ctx.lineWidth = 0.009 * u;
   ctx.stroke(paths[i]);
   return c;
 }
@@ -336,6 +345,7 @@ function stopDrag() {
   if (drag.b) drag.b.style.opacity = '';
   carrying(null);
   ghost.hidden = true;
+  ghost.classList.remove('aligned');
   drag = null;
   hover = -1;
 }
@@ -368,6 +378,7 @@ function bindGuidedEvents() {
       carrying(e);
       showGhost(e.clientX, e.clientY, false);
       const dest = dragTarget(drag, e);
+      ghost.classList.toggle('aligned', dest === drag.i);
       if (dest === drag.i && !reducedMotion.matches) {
         const r = $('board').getBoundingClientRect(),
           cell = r.width / n;

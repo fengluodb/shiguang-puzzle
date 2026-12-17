@@ -2674,3 +2674,392 @@ body.night {
     min-height: 65px;
   }
 }
+
+/* The rail occupies its own strip of the desk, never the canvas. */
+#table {
+  --rail: clamp(78px, 9vw, 112px);
+  touch-action: auto;
+}
+#table.with-shelf #field {
+  width: calc(100% - var(--rail));
+}
+#table.with-shelf #clearEdges {
+  right: calc(var(--rail) + 6px);
+}
+#table.with-shelf #emptyDesk {
+  left: calc(50% - var(--rail) / 2);
+  max-width: calc(100% - var(--rail) - 12px);
+  white-space: normal;
+}
+#table.with-shelf #scrollGuide.vertical {
+  right: calc(var(--rail) + 2px);
+}
+#shelfPanel {
+  display: flex;
+  position: absolute;
+  right: 0;
+  inset-block: 0;
+  width: var(--rail);
+  align-items: center;
+  flex-direction: column;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  box-shadow: -3px 0 16px #33251b21;
+  z-index: 4;
+  border-left: 1px solid #87775240;
+  padding: 0 0 7px;
+  color: var(--pine);
+}
+#shelfPanel.receiving {
+  background: var(--mint);
+  box-shadow: inset 0 0 0 2px var(--pine);
+}
+#shelfPanel b {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+#shelfClose {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  width: 100%;
+  flex: none;
+  color: var(--pine);
+}
+#shelfClose svg {
+  width: 18px;
+}
+#shelfSave {
+  font-size: 12px;
+  min-height: 40px;
+  font-weight: 600;
+  border-radius: 13px;
+  background: var(--mint);
+  color: var(--pine);
+  width: calc(100% - 10px);
+}
+#shelfItems {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: none;
+  scrollbar-width: thin;
+  scrollbar-color: #867e6e70 transparent;
+}
+#shelfItems span {
+  font-size: 12px;
+  text-align: center;
+  color: var(--sub);
+  line-height: 1.9;
+  margin: auto 0;
+  pointer-events: none;
+}
+#shelfItems button {
+  width: 100%;
+  aspect-ratio: 1;
+  flex: none;
+  border-radius: 11px;
+  background: #9986681a;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+}
+#shelfItems canvas {
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 1px 1px #37270f33);
+  pointer-events: none;
+}
+#shelfItems [data-size]:after {
+  content: attr(data-size);
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 19px;
+  font-size: 11px;
+  line-height: 19px;
+  border-radius: 20px;
+  color: var(--paper);
+  background: var(--pine);
+}
+#tool-shelf {
+  position: relative;
+}
+#tool-shelf[data-count]:not([data-count='']):after {
+  content: attr(data-count);
+  position: absolute;
+  right: 2px;
+  top: 0;
+  background: var(--pine);
+  color: var(--paper);
+  font: 600 10px/16px system-ui;
+  border-radius: 12px;
+  padding: 0 4px;
+}
+.game .tools #tool-shelf.receiving {
+  background: var(--pine);
+  color: var(--paper);
+  border-radius: 14px;
+}
+.immersed #shelfPanel {
+  padding-top: calc(var(--wake-top, 12px) + 46px + env(safe-area-inset-top));
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.immersed.show-tools #shelfPanel {
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
+}
+@media (max-width: 405px) {
+  .desk .tools #tool-plus,
+  .desk .tools #tool-minus {
+    display: none;
+  }
+}
+@media (max-height: 450px) {
+  #shelfClose {
+    height: 31px;
+  }
+  #shelfSave {
+    min-height: 33px;
+  }
+  #shelfItems {
+    gap: 5px;
+    padding: 5px 9px;
+  }
+}
+
+/* Room lighting stays behind both canvases and never receives input. */
+#table:before,
+#mat:before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  background: var(--window-light, none);
+  transform-origin: top left;
+  opacity: 0.85;
+}
+[data-room='shore'] {
+  --window-light:
+    linear-gradient(
+      116deg,
+      transparent 20%,
+      #ffffee44 21%,
+      #fff6d735 30%,
+      transparent 31% 32%,
+      #fff8da4d 33%,
+      #ffffed36 51%,
+      transparent 53%
+    ),
+    radial-gradient(ellipse at 100% 96%, #9ee9ee55, transparent 56%);
+}
+[data-room='study'] {
+  --window-light:
+    linear-gradient(108deg, #cde3eb46 18%, transparent 49%),
+    repeating-linear-gradient(108deg, transparent 3% 8%, #acd5f434 8.2%, transparent 8.8% 14%);
+}
+[data-room='forest'] {
+  --window-light:
+    radial-gradient(ellipse 9% 12% at 18% 21%, #dcf7a12e, transparent),
+    radial-gradient(ellipse 11% 8% at 30% 13%, #fff2a730, transparent),
+    radial-gradient(ellipse 13% 14% at 27% 35%, #ffffbd24, transparent),
+    radial-gradient(ellipse 15% 10% at 72% 81%, #e2eea129, transparent),
+    radial-gradient(ellipse 20% 24% at 78% 68%, #072c2636, transparent),
+    radial-gradient(ellipse at 15% 18%, #f3ed9e25, transparent 69%);
+}
+[data-room='hearth'] {
+  --window-light:
+    radial-gradient(ellipse at 12% 75%, #ffab5754, transparent 60%),
+    linear-gradient(125deg, #71340c18, transparent 50%, #56240a36);
+}
+[data-room='coffee'] {
+  --window-light:
+    radial-gradient(ellipse at 51% 26%, #ffc07160, transparent 57%),
+    radial-gradient(ellipse at 50% 46%, transparent 30%, #0b080d9c);
+}
+@keyframes drift-light {
+  from {
+    transform: translate(-3%, 0) rotate(-2deg);
+    opacity: 0.62;
+  }
+  to {
+    transform: translate(4%, 3%) rotate(1deg);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game:not(.still-light):not([data-room='plain']) :is(#table, #mat):before {
+    animation: drift-light 26s ease-in-out infinite alternate;
+  }
+  .game[data-room='forest']:not(.still-light) :is(#table, #mat):before {
+    animation-duration: 15s;
+  }
+  .game[data-room='hearth']:not(.still-light) :is(#table, #mat):before {
+    animation-duration: 6s;
+  }
+}
+.night #table:before,
+.night #mat:before {
+  filter: brightness(0.6);
+}
+dialog.rooms {
+  width: min(94vw, 452px);
+  max-height: 93dvh;
+  padding: 17px 21px;
+}
+.rooms h2 {
+  font: 700 22px var(--serif);
+}
+.room-tabs {
+  display: flex;
+  gap: 3px;
+  background: var(--mint);
+  padding: 4px;
+  border-radius: 14px;
+  margin: 12px 0 15px;
+}
+.room-tabs button {
+  flex: 1;
+  min-height: 39px;
+  font-weight: 600;
+  color: var(--pine);
+  font-size: 14px;
+  border-radius: 11px;
+}
+.room-tabs [aria-pressed='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 3px #39271417;
+}
+.room-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 13px;
+}
+.room-list button {
+  position: relative;
+  text-align: left;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 0 9px;
+  padding: 8px;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.room-list [aria-pressed='true'] {
+  border-color: var(--pine);
+  box-shadow: inset 0 0 0 1px var(--pine);
+}
+.room-list span {
+  grid-row: 1/3;
+  width: 50px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--window-light, none), var(--surface, transparent);
+  overflow: hidden;
+}
+.room-list img {
+  height: 100%;
+}
+.room-list b {
+  align-self: end;
+  font-size: 14px;
+}
+.room-list small {
+  align-self: start;
+  color: var(--sub);
+  font-size: 12px;
+  margin-top: 2px;
+}
+.room-list svg {
+  color: white;
+  filter: drop-shadow(0 1px 3px #382a17bd);
+}
+.room-note {
+  display: block;
+  color: var(--sub);
+  font-size: 12px;
+  padding: 3px 0;
+}
+.quiet .sound-grid {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+@media (max-width: 400px) {
+  dialog.rooms {
+    padding: 12px;
+  }
+  .room-list {
+    gap: 6px;
+  }
+  .room-list button {
+    padding: 6px;
+    gap: 0 6px;
+  }
+  .room-list span {
+    width: 36px;
+    height: 53px;
+  }
+  .room-list b {
+    font-size: 13px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  dialog.rooms {
+    width: min(92vw, 650px);
+    padding: 10px 16px;
+  }
+  .rooms .room-list,
+  .rooms .textures {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .rooms .swatch {
+    height: 48px;
+  }
+  .room-list span {
+    width: 44px;
+    height: 46px;
+  }
+  .rooms .room-tabs {
+    margin: 3px 0;
+  }
+  .rooms .preference {
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #ghost {
+    filter: drop-shadow(3px 9px 8px #20170866);
+    transition: filter 0.13s ease-out;
+  }
+  #ghost.aligned {
+    filter: drop-shadow(0 2px 2px #36231540);
+  }
+}
+@media (max-width: 359px) {
+  #table {
+    --rail: 69px;
+  }
+  #shelfSave {
+    font-size: 11px;
+  }
+}
+
+/* Soft, out-of-focus leaf shadows at the edges of the felt. */
+[data-room='forest'] :is(#table, #mat):before {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 760 580' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3Cpath id='leaf' d='M0 0Q12-26 46-21Q36 3 0 0'/%3E%3Cg id='b'%3E%3Cpath d='M0 0Q33 25 99 40' fill='none' stroke='%23091b14' stroke-width='2'/%3E%3Cuse href='%23leaf' x='26' y='16'/%3E%3Cuse href='%23leaf' x='58' y='28'/%3E%3Cuse href='%23leaf' transform='translate(38 20) rotate(76)'/%3E%3Cuse href='%23leaf' transform='translate(80 36) rotate(73)'/%3E%3Cuse href='%23leaf' transform='translate(98 40) rotate(25)'/%3E%3C/g%3E%3C/defs%3E%3Cg fill='%23091b14' opacity='.42'%3E%3Cuse href='%23b' transform='translate(25 18) scale(1.65)'/%3E%3Cuse href='%23b' transform='translate(60 50) rotate(39) scale(1.6)'/%3E%3Cuse href='%23b' transform='translate(196 1) rotate(16) scale(1.1)'/%3E%3Cuse href='%23b' transform='translate(745 534) rotate(180) scale(1.65)'/%3E%3Cuse href='%23b' transform='translate(730 534) rotate(227) scale(1.9)'/%3E%3Cuse href='%23b' transform='translate(591 590) rotate(183) scale(1.35)'/%3E%3C/g%3E%3C/svg%3E"),
+    var(--window-light);
+  background-size: 100% 100%;
+  filter: blur(5px);
+}

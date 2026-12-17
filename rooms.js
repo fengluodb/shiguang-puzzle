@@ -1,0 +1,127 @@
+// The first four rooms are paired with the four built-in illustrations.
+const rooms = [
+  ['海边小屋', 'oak', '海浪', 'shore'],
+  ['雨天书房', 'walnut', '细雨', 'study'],
+  ['森林午后', 'felt', '鸟鸣', 'forest'],
+  ['冬日壁炉', 'linen', '炉火', 'hearth'],
+  ['深夜咖啡馆', 'night', '杯盏', 'coffee'],
+];
+function roomIndex() {
+  // Keep materials explicitly chosen in earlier versions.
+  if (data.room === undefined && data.finish) return -2;
+  return data.room >= 0 ? data.room : data.room === -2 ? -2 : id % 4;
+}
+function material() {
+  return rooms[roomIndex()]?.[1] || data.finish || 'paper';
+}
+function applyRoom() {
+  app.dataset.finish = material();
+  app.dataset.room = rooms[roomIndex()]?.[3] || 'plain';
+  app.classList.toggle('still-light', !!data.stillLight || reducedMotion.matches);
+}
+function roomControls() {
+  return (
+    '<div class="room-list">' +
+    rooms
+      .map(
+        ([name, finish, label, key], i) =>
+          '<button data-room-pick="' +
+          i +
+          '" aria-pressed="' +
+          (data.room === i) +
+          '"><span data-finish="' +
+          finish +
+          '" data-room="' +
+          key +
+          '">' +
+          ic(['surf', 'rain', 'breeze', 'fire', 'cup'][i]) +
+          '</span><b>' +
+          name +
+          '</b><small>' +
+          label +
+          '</small></button>',
+      )
+      .join('') +
+    '<button data-room-pick="-1" aria-pressed="' +
+    (roomIndex() >= 0 && !(data.room >= 0)) +
+    '"><span class="auto-art">' +
+    img(id) +
+    '</span><b>跟随画作</b><small>' +
+    rooms[id % 4][0] +
+    '</small></button></div>'
+  );
+}
+function openTextures() {
+  dialog(
+    head('场景与桌面') +
+      '<div class="room-tabs"><button aria-pressed="true">主题场景</button><button aria-pressed="false">桌面材质</button></div>' +
+      roomControls() +
+      '<div class="textures" hidden>' +
+      textures
+        .map(
+          ([key, label]) =>
+            '<button data-finish="' +
+            key +
+            '" aria-pressed="' +
+            (material() === key) +
+            '"><span class="swatch">' +
+            ic('check') +
+            '</span>' +
+            label +
+            '</button>',
+        )
+        .join('') +
+      '</div><div class="row preference"><span>动态光影</span><button class="toggle" role="switch" id="dynamicLight" aria-label="动态光影"></button></div>' +
+      '<small class="room-note"></small>',
+  );
+  modal.className = 'rooms';
+  const tabs = modal.querySelectorAll('.room-tabs button'),
+    light = $('dynamicLight');
+  function tab(custom) {
+    modal.querySelector('.room-list').hidden = custom;
+    modal.querySelector('.textures').hidden = !custom;
+    tabs.forEach((t, i) => t.setAttribute('aria-pressed', custom === !!i));
+    modal.querySelector('.room-note').textContent = reducedMotion.matches
+      ? '系统已开启减少动态效果，光影保持静止。'
+      : custom
+        ? '仅更换材质，保留当前音景。'
+        : '场景会搭配材质与音景，音量保持不变。';
+    light.parentElement.hidden = custom;
+  }
+  tabs.forEach((t, i) => (t.onclick = () => tab(!!i)));
+  tab(false);
+  function syncLight() {
+    const enabled = !data.stillLight && !reducedMotion.matches;
+    light.setAttribute('aria-checked', enabled);
+    light.classList.toggle('yes', enabled);
+    light.disabled = reducedMotion.matches;
+  }
+  syncLight();
+  light.onclick = () => {
+    data.stillLight = !data.stillLight;
+    syncLight();
+    applyRoom();
+    save();
+  };
+  modal.querySelectorAll('[data-room-pick]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        data.room = Number(b.dataset.roomPick);
+        data.quiet.scene = data.room;
+        applyRoom();
+        sound.sync();
+        save();
+        modal.close();
+      }),
+  );
+  modal.querySelectorAll('.textures [data-finish]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        data.room = -2;
+        data.finish = b.dataset.finish;
+        applyRoom();
+        save();
+        modal.close();
+      }),
+  );
+}

@@ -111,3 +111,36 @@ test('A filtered phone layout can be rearranged without the missing pieces', () 
     assert(items.every((g) => Number.isFinite(g.x) && Number.isFinite(g.y)));
   }
 });
+
+const { snapRadius, exposePieces } = require('./geometry.js');
+test('Deliberate drags have a slightly larger catchment and fast drags stay bounded', () => {
+  assert(snapRadius(67, 0) > snapRadius(67, 1.4));
+  assert(snapRadius(12, 0) < 0.5);
+  assert(snapRadius(220, 4) >= 0.22);
+});
+test('Keep the dropped assembly fixed, uncover a loose piece inside the viewport', () => {
+  const group = { ids: [0, 1], x: 0, y: 0 },
+    covered = piece(9, -1, -2),
+    neighbour = piece(6, 0, 0);
+  const shifts = exposePieces([group, covered, neighbour], group, 4, {
+    l: 0.4,
+    r: 3,
+    t: 0.4,
+    b: 2.5,
+  });
+  assert.equal(shifts.length, 1);
+  assert.equal(shifts[0].g, covered);
+  assert(covered.y + 2.5 >= 0.4);
+  assert(Math.hypot(covered.x + 1, covered.y + 2) > 0.4);
+  assert.deepEqual(group, { ids: [0, 1], x: 0, y: 0 });
+  assert.deepEqual(neighbour, piece(6));
+});
+test('Light overlaps stay put and a single cannot bury itself within an assembly', () => {
+  const fixed = { ids: [0, 1, 4], x: 0, y: 0 },
+    single = piece(15, -3, -3);
+  assert.equal(exposePieces([fixed, single], single, 4)[0].g, single);
+  const before = { ...single };
+  assert.deepEqual(exposePieces([fixed, single], single, 4), []);
+  assert.deepEqual(single, before);
+  assert.deepEqual(fixed, { ids: [0, 1, 4], x: 0, y: 0 });
+});

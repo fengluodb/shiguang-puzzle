@@ -1,9 +1,18 @@
-// All audio is generated locally. Only start a context in response to gameplay.
+// A quiet synthesized bed starts immediately, including on file:// previews.
+// Crossfade into the bundled field recording once it has decoded.
+const recordings = [
+  'audio/sea.mp3',
+  'audio/rain.mp3',
+  'audio/woods.mp3',
+  'audio/fire.mp3',
+  'audio/cafe.mp3',
+];
 const soundscapes = [
   ['海岸', '潮汐与远处的海鸥'],
   ['窗边', '细雨与猫咪的呼噜声'],
   ['花田', '风声、鸟鸣与远行的列车'],
   ['炉边', '柴火与夜里的虫鸣'],
+  ['咖啡', '低声交谈与杯盏轻响'],
 ];
 const quietDefaults = {
   ambience: 32,
@@ -13,7 +22,7 @@ const quietDefaults = {
   haptic: false,
   night: false,
 };
-const sceneIndex = () => (data.quiet.scene < 0 ? id % soundscapes.length : data.quiet.scene);
+const sceneIndex = () => (data.quiet.scene < 0 ? id % 4 : data.quiet.scene);
 
 const sound = (() => {
   let ctx,
@@ -131,6 +140,52 @@ const sound = (() => {
     source.connect(filter).connect(envelope(l.output, t, duration, level, 0.002));
     l.run(source, t, t + duration);
   }
+  async function bringInRecording(layer, index) {
+    const url = recordings[index];
+    if (location.protocol === 'file:' && !url.startsWith('data:')) return;
+    const controller = new AbortController();
+    const stop = layer.stop;
+    layer.stop = () => {
+      controller.abort();
+      stop();
+    };
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return;
+      const bytes = await response.arrayBuffer();
+      if (controller.signal.aborted) return;
+      const clip = await ctx.decodeAudioData(bytes);
+      if (controller.signal.aborted || layer !== scene) return;
+      // The last portion blends into the opening. Skip that opening on repeat.
+      const count = Math.floor(clip.sampleRate * Math.min(1.6, clip.duration / 8));
+      const end = clip.length - Math.floor(clip.sampleRate * 0.08);
+      for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+        const samples = clip.getChannelData(channel);
+        for (let i = 0; i < count; i++) {
+          const a = ((i / count) * Math.PI) / 2,
+            k = end - count + i;
+          samples[k] = samples[k] * Math.cos(a) + samples[i] * Math.sin(a);
+        }
+      }
+      const source = ctx.createBufferSource();
+      source.buffer = clip;
+      source.loop = true;
+      source.loopStart = count / clip.sampleRate;
+      source.loopEnd = end / clip.sampleRate;
+      const recording = gain(buses.ambience, 0);
+      source.connect(recording);
+      layer.run(source);
+      fade(layer.output.gain, index === 4 ? 0.035 : 0.09, 0.52);
+      fade(recording.gain, 1, 0.52);
+      layer.stop = () => {
+        fade(recording.gain, 0, 0.07);
+        stop();
+        setTimeout(() => recording.disconnect(), 450);
+      };
+    } catch {
+      /* Slow connections or unsupported codecs keep the local soundscape. */
+    }
+  }
   function landscape(index) {
     const l = layer(buses.ambience, index);
     const { bed, modulate, repeat } = l;
@@ -192,6 +247,14 @@ const sound = (() => {
         for (const f of [370, 466]) note(l, t + 3, f, f * 0.96, 2.9, 0.014, 0.58);
         return 54;
       });
+    } else if (index === 4) {
+      bed(330, 0.75, 0.18);
+      repeat((t) => {
+        const f = 1250 + Math.random() * 260;
+        note(l, t + 3, f, f, 0.29, 0.012, 0.003);
+        note(l, t + 3.14, f * 1.38, f * 1.38, 0.22, 0.009, 0.003);
+        return 14 + Math.random() * 12;
+      });
     } else {
       const fire = bed(183, 0.5, 0.48);
       modulate(fire.volume, 1.82, 0.075);
@@ -211,6 +274,7 @@ const sound = (() => {
         return 4;
       });
     }
+    bringInRecording(l, index);
     return l;
   }
   function music() {

@@ -5,11 +5,14 @@ function mountDesk() {
     '<div class="summary"><span>自由拼图 · ' +
     n * n +
     ' 片</span><div class="track"><div id="bar"></div></div><span id="joins"></span></div>' +
-    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><button id="clearEdges" hidden onclick="toggleEdges()">仅边缘 ×</button><button id="emptyDesk" hidden onclick="openBoxes()"></button><div id="scrollGuide"  hidden><i></i></div></div>' +
+    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><button id="clearEdges" hidden onclick="toggleEdges()">仅边缘 ×</button><button id="emptyDesk" hidden onclick="openBoxes()"></button><aside id="shelfPanel" hidden aria-label="暂存托盘"><button id="shelfClose" aria-label="收起托盘">' +
+    ic('right') +
+    '</button><b id="shelfTotal"></b><div id="shelfItems"></div><button id="shelfSave" disabled>收起选中</button></aside><div id="scrollGuide" hidden><i></i></div></div>' +
     '<div id="instruction" role="status"></div><div class="tools flex">' +
     [
       ['eye', '原图', 'studio.reference()'],
       ['box', '分类', 'openBoxes()'],
+      ['shelf', '托盘', 'desk.toggleShelf()'],
       ['bulb', '提示', 'desk.suggest()'],
       ['undo', '撤回', 'desk.undo()'],
       ['shuffle', '整理', 'desk.tidy()'],
@@ -55,7 +58,184 @@ function mountDesk() {
     previousView = null;
   const largeMode = () => phone && size === 6;
   let groups = job.groups || job.order.map((i) => ({ ids: [i], x: 0, y: 0 }));
-  const activeGroups = () => groups.filter(onTable);
+  const activeGroups = () =>
+    groups.filter((g) => onTable(g) || (action?.fromShelf && action.moving && action.g === g));
+  const shelf = $('shelfPanel'),
+    rack = $('shelfItems'),
+    shelfTool = $('tool-shelf');
+  let shelfKey = '',
+    pressed = null;
+  shelfTool.setAttribute('aria-controls', 'shelfPanel');
+  shelfTool.setAttribute('aria-expanded', 'false');
+  function playScale() {
+    return shelf.hidden
+      ? phoneScale(width, height)
+      : Math.min(phoneScale(width, height), Math.max(39, (width - 10) / 5.65));
+  }
+  let changingShelf = false;
+  function toggleShelf() {
+    if (action || touches.size || finished || !ready) return;
+    changingShelf = true;
+    shelf.hidden = !shelf.hidden;
+    $('table').classList.toggle('with-shelf', !shelf.hidden);
+    shelfTool.setAttribute('aria-expanded', !shelf.hidden);
+    shelfTool.classList.toggle('selected', !shelf.hidden);
+    refreshShelf();
+  }
+  function refreshShelf() {
+    const stored = groups.filter((g) => inBox(g) === 1);
+    const count = stored.reduce((n, g) => n + g.ids.length, 0);
+    shelfTool.dataset.count = count || '';
+    $('shelfSave').disabled = !choice;
+    $('shelfTotal').textContent = count + ' 片';
+    if (shelf.hidden || !ready || action?.fromShelf) return;
+    const next = stored.map((g) => g.ids.join(',')).join('|');
+    if (next === shelfKey && rack.childElementCount) return;
+    shelfKey = next;
+    const scroll = rack.scrollTop;
+    rack.replaceChildren();
+    if (!stored.length) rack.innerHTML = '<span>拖到这里<br>暂存碎片</span>';
+    for (const g of stored) {
+      const b = document.createElement('button');
+      b.dataset.piece = g.ids[0];
+      b.setAttribute('aria-label', '取出碎片 ' + (g.ids[0] + 1) + '，共 ' + g.ids.length + ' 片');
+      b.title = '点按取回，也可以拖到桌面';
+      if (g.ids.length > 1) b.dataset.size = g.ids.length;
+      b.append(thumbnail(g, photo));
+      rack.append(b);
+    }
+    rack.scrollTop = scroll;
+  }
+  function overShelf(e) {
+    const within = (el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width &&
+        e.clientX >= r.left &&
+        e.clientX <= r.right &&
+        e.clientY >= r.top &&
+        e.clientY <= r.bottom
+      );
+    };
+    return (
+      (!shelf.hidden && within(shelf)) ||
+      ((!app.classList.contains('immersed') || app.classList.contains('show-tools')) &&
+        within(shelfTool))
+    );
+  }
+  function setReceiving(e) {
+    const receive = !!e && !!overShelf(e);
+    shelf.classList.toggle('receiving', receive);
+    shelfTool.classList.toggle('receiving', receive);
+    return carrying(e) || receive;
+  }
+  function stash(g, before) {
+    if (!g || finished || action || touches.size || inBox(g)) return;
+    remember(before || snapshot());
+    if (before) {
+      const original = JSON.parse(before).find((item) => item.ids[0] === g.ids[0]);
+      g.x = original.x;
+      g.y = original.y;
+    }
+    job.boxes ??= ['暂存'];
+    storeIn(g, 1);
+    choice = suggestion = flash = null;
+    update('已放入托盘 · 点按或拖出即可取回');
+    schedule();
+    persist();
+  }
+  function bringBack(g) {
+    storeIn(g, 0);
+    if (job.edges && !g.ids.some(edge)) job.edges = false;
+    groups.splice(groups.indexOf(g), 1);
+    groups.push(g);
+    choice = suggestion = flash = null;
+  }
+  function take(g) {
+    if (!g || !inBox(g) || action || touches.size || finished) return;
+    remember(snapshot());
+    bringBack(g);
+    const b = union(g).box;
+    g.x = cam.x - b.l - b.w / 2;
+    g.y = cam.y - b.t - b.h / 2;
+    separate(g);
+    choice = g;
+    update('已放回桌面中央');
+    schedule();
+    persist();
+  }
+  function shelfGroup(el) {
+    const card = el.closest('[data-piece]');
+    return card && groups.find((g) => g.ids[0] === Number(card.dataset.piece) && inBox(g) === 1);
+  }
+  $('shelfClose').onclick = toggleShelf;
+  $('shelfSave').onclick = () => stash(choice);
+  rack.onpointerdown = (e) => {
+    const g = shelfGroup(e.target);
+    if (!g || e.button !== 0 || pressed || touches.size || finished) return;
+    rack.setPointerCapture(e.pointerId);
+    pressed = { g, id: e.pointerId, x: e.clientX, y: e.clientY, top: rack.scrollTop };
+  };
+  rack.onpointermove = (e) => {
+    if (!pressed || e.pointerId !== pressed.id) return;
+    if (!action) {
+      const dx = e.clientX - pressed.x,
+        dy = e.clientY - pressed.y;
+      if (touches.size || Math.hypot(dx, dy) < 7) return;
+      // Commit vertical swipes to the rack. A diagonal pull toward the board
+      // must keep pointer capture even if the drop point is far below the card.
+      if (
+        pressed.scroll ||
+        (rack.scrollHeight > rack.clientHeight && Math.abs(dy) > Math.abs(dx) * 2)
+      ) {
+        pressed.scroll = true;
+        rack.scrollTop = pressed.top - dy;
+        return;
+      }
+      if (dx >= -6) return;
+      const g = pressed.g,
+        b = union(g).box;
+      touches.set(e.pointerId, point(e));
+      action = {
+        g,
+        fromShelf: true,
+        start: point({ clientX: pressed.x, clientY: pressed.y }),
+        offset: { x: b.l + b.w / 2, y: b.t + b.h / 2 },
+        touch: e.pointerType === 'touch',
+        lift: phone && e.pointerType === 'touch' ? fingerLift(cam.z) : 0,
+      };
+    }
+    if (action.fromShelf) field.onpointermove(e);
+  };
+  rack.onpointerup = (e) => {
+    if (!pressed || e.pointerId !== pressed.id) return;
+    const start = pressed;
+    pressed = null;
+    if (action?.fromShelf) field.onpointerup(e);
+    else if (!start.scroll && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 8)
+      take(start.g);
+  };
+  rack.onlostpointercapture = rack.onpointercancel = (e) => {
+    if (pressed?.id === e.pointerId) {
+      pressed = null;
+      if (action?.fromShelf) cancel();
+    }
+  };
+  rack.onclick = (e) => {
+    if (e.detail === 0) take(shelfGroup(e.target));
+  };
+  let shifts = [],
+    shiftTime = 0;
+  function separate(g) {
+    shifts = exposePieces(activeGroups(), g, size, {
+      l: cam.x - width / (2 * cam.z) + 0.35,
+      r: cam.x + width / (2 * cam.z) - 0.35,
+      t: cam.y - height / (2 * cam.z) + 0.35,
+      b: cam.y + height / (2 * cam.z) - 0.35,
+    });
+    shiftTime = performance.now();
+  }
+
   function manage(change, message) {
     if (!ready || action || finished || touches.size) return;
     remember(snapshot());
@@ -115,8 +295,18 @@ function mountDesk() {
     bevel.addColorStop(0, '#fffef1e5');
     bevel.addColorStop(0.62, '#fffdf985');
     bevel.addColorStop(1, '#87684a88');
+    // One-sided highlights and contact edges along each die-cut contour.
+    brush.save();
+    brush.translate(0.009, 0.014);
+    brush.lineWidth = 0.027;
+    brush.strokeStyle = '#fffce995';
+    brush.stroke(border);
+    brush.translate(-0.018, -0.027);
+    brush.strokeStyle = '#41220949';
+    brush.stroke(border);
+    brush.restore();
     brush.strokeStyle = bevel;
-    brush.lineWidth = 0.018;
+    brush.lineWidth = 0.008;
     brush.stroke(border);
     item.tile = tile;
     item.px = px;
@@ -124,6 +314,7 @@ function mountDesk() {
   }
   function update(msg) {
     updateBins();
+    refreshShelf();
     const joins = total - groups.length;
     $('joins').textContent = '已拼合 ' + joins + ' / ' + (total - 1) + ' 次';
     $('bar').style.width = (100 * joins) / (total - 1) + '%';
@@ -170,7 +361,7 @@ function mountDesk() {
   }
   function closeView(all) {
     if (!largeMode()) return all;
-    const z = Math.max(all.z, phoneScale(width, height));
+    const z = Math.max(all.z, playScale());
     // A sparse selection may have no pieces at its centre at phone scale.
     let nearest = null;
     for (const g of activeGroups()) {
@@ -189,6 +380,8 @@ function mountDesk() {
   function resize() {
     if (disposed) return;
     cancel();
+    const previousSize = width ? Math.max(base, phoneScale(width, height)) : 0;
+    const keepZoom = changingShelf && cam.z > previousSize * 1.12;
     width = field.clientWidth;
     height = field.clientHeight;
     phone = matchMedia('(any-pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 700;
@@ -204,6 +397,21 @@ function mountDesk() {
     }
     const all = extent();
     base = all.z;
+    if (changingShelf) {
+      changingShelf = false;
+      if (!keepZoom) {
+        const next = overview ? all : closeView(all);
+        if (!overview && largeMode() && height > width) {
+          next.y = cam.y;
+        }
+        cam = next;
+      }
+      previousView = null;
+      update();
+      schedule();
+      persist();
+      return;
+    }
     previousView = null;
     overview = false;
     if (preserve) {
@@ -219,7 +427,7 @@ function mountDesk() {
       cam = {
         x: saved.x,
         y: saved.y,
-        z: largeMode() && saved.overview === undefined ? Math.max(z, phoneScale(width, height)) : z,
+        z: largeMode() && saved.overview === undefined ? Math.max(z, playScale()) : z,
       };
     } else cam = closeView(all);
     update();
@@ -330,7 +538,7 @@ function mountDesk() {
     return null;
   }
   function reach() {
-    return Math.min(0.43, Math.max(0.22, 16 / cam.z));
+    return snapRadius(cam.z, action?.speed);
   }
   function target(g) {
     const c = connections(activeGroups(), g, size)[0];
@@ -402,7 +610,7 @@ function mountDesk() {
     if (near) projected = near.g;
     else if (candidate && !reducedMotion.matches) {
       const t = Math.max(0, 1 - (candidate.d - reach()) / Math.min(0.26, 18 / cam.z));
-      const pull = 0.48 * t * t * (3 - 2 * t);
+      const pull = (0.59 - 0.29 * Math.min(1, (action.speed || 0) / 1.1)) * t * t * (3 - 2 * t);
       projected = {
         x: held.x + (candidate.g.x - held.x) * pull,
         y: held.y + (candidate.g.y - held.y) * pull,
@@ -431,6 +639,9 @@ function mountDesk() {
     const bright = flash && age < 420;
     const motion = !reducedMotion.matches;
     const blend = bright ? age / 420 : 1;
+    const shiftLeft = motion && !held ? Math.pow(Math.max(0, 1 - (now - shiftTime) / 200), 3) : 0;
+    if (!shiftLeft) shifts = [];
+    if (shifts.length) schedule();
     for (const g of activeGroups()) {
       const { box, border } = union(g);
       if (
@@ -441,7 +652,11 @@ function mountDesk() {
       const { tile, px } = raster(g);
       ctx.save();
       const position = g === held ? projected : g;
-      ctx.translate(position.x, position.y);
+      const shift = shifts.find((s) => s.g === g);
+      ctx.translate(
+        position.x - (shift ? shift.dx * shiftLeft : 0),
+        position.y - (shift ? shift.dy * shiftLeft : 0),
+      );
       const settling = g === flash && bright && motion;
       if ((g === held && !near && motion) || settling) {
         const k = Math.min(1, 2 / Math.max(box.w, box.h));
@@ -456,9 +671,11 @@ function mountDesk() {
         if (!settling && now - action.started < 105) schedule();
       }
       if (g === held) {
-        ctx.shadowColor = '#291c0b52';
-        ctx.shadowBlur = 9 * dpr;
-        ctx.shadowOffsetY = 6 * dpr;
+        const lift = motion ? Math.min(1, (now - action.started) / 105) * (near ? 0.26 : 1) : 0.62;
+        ctx.shadowColor = '#25190e68';
+        ctx.shadowBlur = (3 + 11 * lift) * dpr;
+        ctx.shadowOffsetX = (1 + 3 * lift) * dpr;
+        ctx.shadowOffsetY = (2 + 8 * lift) * dpr;
       }
       ctx.drawImage(tile, box.l - 0.34, box.t - 0.34, tile.width / px, tile.height / px);
       ctx.shadowColor = 'transparent';
@@ -595,7 +812,7 @@ function mountDesk() {
         x: (a.x + b.x) / 2,
         y: (a.y + b.y) / 2,
         z: Math.min(
-          Math.max(cam.z, phoneScale(width, height)),
+          Math.max(cam.z, playScale()),
           (width - 20) / (Math.abs(a.x - b.x) + 1.4),
           (height - 20) / (Math.abs(a.y - b.y) + 1.4),
         ),
@@ -607,8 +824,9 @@ function mountDesk() {
     } else fit();
     update();
   }
-  function drop(g) {
-    const joined = joinGroups(groups, g, size, reach(), onTable);
+  function drop(g, radius) {
+    const joined = joinGroups(groups, g, size, radius, onTable);
+    separate(g);
     choice = suggestion = null;
     if (joined) {
       cache.delete(g);
@@ -644,7 +862,8 @@ function mountDesk() {
       job.groups = groups;
       choice = suggestion = null;
     }
-    carrying(null);
+    setReceiving(null);
+    pressed = null;
     touches.clear();
     action = pinch = null;
     if (ready && !disposed) {
@@ -653,6 +872,14 @@ function mountDesk() {
     }
   }
   function move(p) {
+    const now = performance.now();
+    if (action.prev) {
+      const delta = Math.hypot(p.x - action.prev.x, p.y - action.prev.y);
+      if (delta > 0 || now - action.last > 90)
+        action.speed = 0.55 * (action.speed || 0) + (0.45 * delta) / Math.max(8, now - action.last);
+    }
+    action.last = now;
+    action.prev = p;
     const dx = p.x - action.start.x,
       dy = p.y - action.start.y;
     if (!action.moving && Math.hypot(dx, dy) < (action.touch ? 7 : 4)) return;
@@ -686,7 +913,7 @@ function mountDesk() {
       cam.y = action.camera.y - dy / cam.z;
       // Small sideways drift should not hide the outer lanes while scrolling.
       if (largeMode() && !overview) {
-        if (Math.abs(cam.z - phoneScale(width, height)) < 0.01) {
+        if (Math.abs(cam.z - playScale()) < 0.01) {
           if (width <= height && Math.abs(dx) < Math.abs(dy) * 0.35) cam.x = action.camera.x;
           if (width > height && Math.abs(dy) < Math.abs(dx) * 0.35) cam.y = action.camera.y;
         }
@@ -695,7 +922,7 @@ function mountDesk() {
     schedule();
   }
   field.onpointerdown = (e) => {
-    if (!ready || finished || e.button !== 0) return;
+    if (!ready || finished || pressed || e.button !== 0) return;
     e.preventDefault();
     field.setPointerCapture(e.pointerId);
     const p = point(e);
@@ -726,7 +953,7 @@ function mountDesk() {
         job.groups = groups;
         choice = suggestion = null;
       }
-      carrying(null);
+      setReceiving(null);
       action = null;
       pinch = { ...pair(), camera: { ...cam } };
       schedule();
@@ -746,7 +973,7 @@ function mountDesk() {
     } else if (action) {
       move(p);
       if (action.moving && action.g) {
-        action.overBin = carrying(e);
+        action.overBin = setReceiving(e);
       }
     }
   };
@@ -760,10 +987,30 @@ function mountDesk() {
       return;
     }
     move(point(e));
-    const a = action;
+    const a = action,
+      radius = reach();
     action = null;
     if (a.moving && a.g) {
-      carrying(null);
+      setReceiving(null);
+      if (a.fromShelf) {
+        const p = point(e);
+        if (p.x < 0 || p.y < 0 || p.x > width || p.y > height || overBin(e) || overShelf(e)) {
+          groups = JSON.parse(a.before);
+          job.groups = groups;
+          suggestion = flash = choice = null;
+          update();
+          schedule();
+          return;
+        }
+        remember(a.before);
+        bringBack(a.g);
+        drop(a.g, radius);
+        return;
+      }
+      if (overShelf(e)) {
+        stash(a.g, a.before);
+        return;
+      }
       if (overBin(e)) {
         groups = JSON.parse(a.before);
         job.groups = groups;
@@ -775,7 +1022,7 @@ function mountDesk() {
         return;
       }
       remember(a.before);
-      drop(a.g);
+      drop(a.g, radius);
     } else if (!a.moving) {
       if (!a.g) studio.reveal();
       choice = choice === a.g ? null : a.g;
@@ -830,6 +1077,7 @@ function mountDesk() {
   photo.onload = () => {
     if (disposed) return;
     ready = true;
+    refreshShelf();
     schedule();
     persist();
   };
@@ -839,6 +1087,7 @@ function mountDesk() {
     ready: () => ready,
     selected: () => choice,
     manage,
+    toggleShelf,
     dispose,
     suggest,
     undo,
@@ -846,6 +1095,6 @@ function mountDesk() {
     toggleView,
     zoom,
     tidy,
-    busy: () => !!touches.size,
+    busy: () => !!touches.size || !!pressed,
   };
 }

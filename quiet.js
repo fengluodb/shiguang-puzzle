@@ -22,7 +22,7 @@ function openQuiet() {
             '<button data-sound="' +
             i +
             '">' +
-            ic(['surf', 'rain', 'breeze', 'fire'][i]) +
+            ic(['surf', 'rain', 'breeze', 'fire', 'cup'][i]) +
             name +
             '</button>',
         )

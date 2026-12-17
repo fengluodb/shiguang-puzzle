@@ -168,6 +168,59 @@ function fingerLift(scale) {
 function phoneScale(width, height) {
   return Math.min(78, Math.max(54, (Math.min(width, height) - 16) / (4 * 1.44)));
 }
+// Distances are measured in piece widths. Slow, deliberate drags get a
+// wider catchment. The green outline and pointerup both use this threshold.
+function snapRadius(scale, speed = 0) {
+  const slow = 1 - Math.min(1, Math.max(0, speed) / 1.1);
+  return Math.min(0.46, Math.max(0.22, 16 / scale) + 0.032 * slow);
+}
+
+// Only separate pieces that would be almost entirely covered. Keep intact
+// assemblies where the player put them, and leave small overlaps alone.
+function exposePieces(groups, moved, size, viewport) {
+  const cells = [];
+  for (const g of groups)
+    for (const id of g.ids)
+      cells.push({ g, x: g.x + (id % size) + 0.5, y: g.y + Math.floor(id / size) + 0.5 });
+  const covering = cells.filter((p) => p.g === moved);
+  const coincides = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) < 0.36;
+  const hidden = cells.filter((p) => p.g !== moved && covering.some((c) => coincides(c, p)));
+  const loose = hidden.filter((p) => p.g.ids.length === 1);
+  if (moved.ids.length === 1 && hidden.some((p) => p.g.ids.length > 1))
+    loose.splice(0, loose.length, covering[0]);
+  const shifts = [];
+  for (const piece of loose) {
+    let best = null;
+    for (const r of [0.58, 0.78, 1.05, 1.34]) {
+      for (let i = 0; i < 16; i++) {
+        const angle = (i * Math.PI) / 8,
+          dx = r * Math.cos(angle),
+          dy = r * Math.sin(angle);
+        const x = piece.x + dx,
+          y = piece.y + dy;
+        if (viewport && (x < viewport.l || x > viewport.r || y < viewport.t || y > viewport.b))
+          continue;
+        let gap = 1;
+        for (const other of cells)
+          if (other !== piece)
+            gap = Math.min(gap, Math.max(Math.abs(x - other.x), Math.abs(y - other.y)));
+        if (gap < 0.43) continue;
+        const score = Math.min(gap, 0.64) - 0.32 * r;
+        if (!best || score > best.score) best = { dx, dy, score };
+      }
+      if (best && best.score > 0.32) break;
+    }
+    if (!best) continue;
+    const { dx, dy } = best;
+    piece.x += dx;
+    piece.y += dy;
+    piece.g.x += dx;
+    piece.g.y += dy;
+    shifts.push({ g: piece.g, dx, dy });
+  }
+  return shifts;
+}
+
 if (typeof module !== 'undefined')
   module.exports = {
     shape,
@@ -178,4 +231,6 @@ if (typeof module !== 'undefined')
     spread,
     phoneScale,
     fingerLift,
+    snapRadius,
+    exposePieces,
   };

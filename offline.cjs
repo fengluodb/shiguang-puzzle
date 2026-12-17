@@ -5,10 +5,18 @@ function read(file) {
   return fs.readFileSync(path.join(__dirname, file), 'utf8');
 }
 function embed(source) {
-  return source.replace(/(["'])(bay|train|cat|bakery)\.jpg\1/g, (_, quote, name) => {
-    const file = fs.readFileSync(path.join(__dirname, name + '.jpg'));
-    return quote + 'data:image/jpeg;base64,' + file.toString('base64') + quote;
-  });
+  return source
+    .replace(
+      /'(audio\/[a-z]+\.mp3)'/g,
+      (_, name) =>
+        "'data:audio/mpeg;base64," +
+        fs.readFileSync(path.join(__dirname, name)).toString('base64') +
+        "'",
+    )
+    .replace(/(["'])(bay|train|cat|bakery)\.jpg\1/g, (_, quote, name) => {
+      const file = fs.readFileSync(path.join(__dirname, name + '.jpg'));
+      return quote + 'data:image/jpeg;base64,' + file.toString('base64') + quote;
+    });
 }
 const game = read('index.html')
   .replace(
@@ -19,6 +27,10 @@ const game = read('index.html')
     /<script src="([\w.-]+)(?:\?v=\d+)?"><\/script>/g,
     (_, file) => '<script>' + embed(read(file)) + '</script>',
   );
-if (!game.includes('data:image/jpeg;base64,') || game.includes('<script src='))
+if (
+  (game.match(/data:audio\/mpeg;base64,/g) || []).length !== 5 ||
+  !game.includes('data:image/jpeg;base64,') ||
+  game.includes('<script src=')
+)
   throw Error('Incomplete bundle');
 fs.writeFileSync(process.argv[2] || 'shiguang-offline.html', game);

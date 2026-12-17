@@ -10,36 +10,6 @@ const textures = [
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let studio = null;
 
-function openTextures() {
-  dialog(
-    head('桌面材质') +
-      '<div class="textures">' +
-      textures
-        .map(
-          ([key, label]) =>
-            '<button data-finish="' +
-            key +
-            '" aria-pressed="' +
-            ((data.finish || 'paper') === key) +
-            '"><span class="swatch">' +
-            ic('check') +
-            '</span>' +
-            label +
-            '</button>',
-        )
-        .join('') +
-      '</div>',
-  );
-  modal.querySelectorAll('[data-finish]').forEach(
-    (b) =>
-      (b.onclick = () => {
-        app.dataset.finish = data.finish = b.dataset.finish;
-        save();
-        modal.close();
-      }),
-  );
-}
-
 function mountStudio() {
   const ctrl = new AbortController(),
     opts = { signal: ctrl.signal };
@@ -51,7 +21,8 @@ function mountStudio() {
     round('texture', 'openTextures()', '桌面材质') +
     round('expand', 'studio.immerse()', '沉浸模式');
   header.firstElementChild.after(palette);
-  app.dataset.finish = data.finish || 'paper';
+  applyRoom();
+  reducedMotion.addEventListener?.('change', applyRoom, opts);
   app.insertAdjacentHTML(
     'beforeend',
     '<div class="wake">' + round('etc', 'studio.reveal()', '显示工具') + '</div>',
@@ -168,6 +139,7 @@ function mountStudio() {
     leave();
     ref?.remove();
     delete app.dataset.finish;
+    delete app.dataset.room;
   }
   return { dispose, immerse, leave, reveal, reference };
 }
@@ -431,6 +403,22 @@ function toggleEdges() {
     job.edges ? '已显示全部桌面碎片' : '只显示边缘碎片和含边缘的组合',
   );
 }
+function thumbnail(g, src) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 136;
+  const c = canvas.getContext('2d'),
+    box = limits(g, n),
+    u = 1000 / n,
+    s = 136 / (Math.max(box.w, box.h) + 0.46);
+  c.translate(68, 68);
+  c.scale(s / u, s / u);
+  c.translate(-(box.l + box.w / 2) * u, -(box.t + box.h / 2) * u);
+  const path = new Path2D();
+  for (const i of g.ids) path.addPath(paths[i]);
+  c.clip(path);
+  c.drawImage(src, 0, 0, 1000, 1000);
+  return canvas;
+}
 function openBoxes(focus, initialBox) {
   if (finished || drag || desk?.busy() || !(free ? desk?.ready() : art?.naturalWidth)) return;
   job.boxes ??= ['暂存'];
@@ -519,19 +507,7 @@ function openBoxes(focus, initialBox) {
     const src = free ? desk.photo : art;
     for (const g of sourceItems()) {
       const b = document.createElement('button'),
-        canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 136;
-      const c = canvas.getContext('2d'),
-        box = limits(g, n),
-        u = 1000 / n,
-        s = 136 / (Math.max(box.w, box.h) + 0.46);
-      c.translate(68, 68);
-      c.scale(s / u, s / u);
-      c.translate(-(box.l + box.w / 2) * u, -(box.t + box.h / 2) * u);
-      const path = new Path2D();
-      for (const i of g.ids) path.addPath(paths[i]);
-      c.clip(path);
-      c.drawImage(src, 0, 0, 1000, 1000);
+        canvas = thumbnail(g, src);
       b.append(canvas);
       b.setAttribute('aria-label', '碎片 ' + (g.ids[0] + 1) + '，共 ' + g.ids.length + ' 片');
       if (g.ids.length > 1) b.dataset.size = g.ids.length;
