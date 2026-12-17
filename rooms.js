@@ -5,6 +5,7 @@ const rooms = [
   ['森林午后', 'felt', '鸟鸣', 'forest'],
   ['冬日壁炉', 'linen', '炉火', 'hearth'],
   ['深夜咖啡馆', 'night', '杯盏', 'coffee'],
+  ['雪夜小屋', 'night', '风雪与炉火', 'snow'],
 ];
 function roomIndex() {
   // Keep materials explicitly chosen in earlier versions.
@@ -18,6 +19,7 @@ function applyRoom() {
   if (job && screenId === 'game') job.finish = material();
   app.dataset.finish = material();
   app.dataset.room = rooms[roomIndex()]?.[3] || 'plain';
+  atmosphere($('table') || $('mat'), climates[app.dataset.room]);
   app.classList.toggle('still-light', !!data.stillLight || reducedMotion.matches);
 }
 function roomControls() {
@@ -35,7 +37,7 @@ function roomControls() {
           '" data-room="' +
           key +
           '">' +
-          ic(['surf', 'rain', 'breeze', 'fire', 'cup'][i]) +
+          ic(['surf', 'rain', 'breeze', 'fire', 'cup', 'snow'][i]) +
           '</span><b>' +
           name +
           '</b><small>' +
@@ -72,7 +74,7 @@ function openTextures() {
             '</button>',
         )
         .join('') +
-      '</div><div class="row preference"><span>动态光影</span><button class="toggle" role="switch" id="dynamicLight" aria-label="动态光影"></button></div>' +
+      '</div><div class="row preference"><span>光影与天气</span><button class="toggle" role="switch" id="dynamicLight" aria-label="动态光影"></button></div>' +
       '<small class="room-note"></small>',
   );
   modal.className = 'rooms';
@@ -86,7 +88,7 @@ function openTextures() {
       ? '系统已开启减少动态效果，光影保持静止。'
       : custom
         ? '仅更换材质，保留当前音景。'
-        : '场景会搭配材质与音景，音量保持不变。';
+        : '场景会搭配材质与音景。关闭动态效果也会暂停静赏动画。';
     light.parentElement.hidden = custom;
   }
   tabs.forEach((t, i) => (t.onclick = () => tab(!!i)));

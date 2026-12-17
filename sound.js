@@ -13,6 +13,7 @@ const soundscapes = [
   ['花田', '风声、鸟鸣与远行的列车'],
   ['炉边', '柴火与夜里的虫鸣'],
   ['咖啡', '低声交谈与杯盏轻响'],
+  ['雪夜', '窗外的风声与壁炉轻响'],
 ];
 const quietDefaults = {
   ambience: 32,
@@ -142,6 +143,7 @@ const sound = (() => {
   }
   async function bringInRecording(layer, index) {
     const url = recordings[index];
+    if (!url) return;
     if (location.protocol === 'file:' && !url.startsWith('data:')) return;
     const controller = new AbortController();
     const stop = layer.stop;
@@ -213,6 +215,12 @@ const sound = (() => {
       modulate(purr.volume, 24, 0.38);
       modulate(purr.volume, 0.34, 0.16);
       modulate(purr.frequency, 0.34, 9);
+      // A quiet page turn in the gaps between showers.
+      repeat((t) => {
+        rustle(l, t + 8, 1700, 0.33, 0.08);
+        rustle(l, t + 8.13, 2600, 0.21, 0.06);
+        return 24 + Math.random() * 20;
+      });
       repeat((t) => {
         for (let i = 0; i < 17; i++) {
           const at = t + Math.random() * 2,
@@ -246,6 +254,23 @@ const sound = (() => {
         }
         for (const f of [370, 466]) note(l, t + 3, f, f * 0.96, 2.9, 0.014, 0.58);
         return 54;
+      });
+    } else if (index === 5) {
+      const wind = bed(290, 0.95, 0.32);
+      modulate(wind.volume, 0.053, 0.095);
+      modulate(wind.frequency, 0.037, 87);
+      const fire = bed(146, 0.73, 0.28);
+      modulate(fire.volume, 1.12, 0.05);
+      repeat((t) => {
+        for (let i = 0; i < 5; i++)
+          rustle(
+            l,
+            t + Math.random() * 4,
+            580 + Math.random() * 1200,
+            0.05 + Math.random() * 0.09,
+            0.08 + Math.random() * 0.09,
+          );
+        return 4;
       });
     } else if (index === 4) {
       bed(330, 0.75, 0.18);

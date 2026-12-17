@@ -21,6 +21,13 @@ function mountStudio() {
     round('texture', 'openTextures()', '桌面材质') +
     round('expand', 'studio.immerse()', '沉浸模式');
   header.firstElementChild.after(palette);
+  header.lastElementChild.before(
+    Object.assign(document.createElement('button'), {
+      id: 'zoneButton',
+      onclick: openFocus,
+      title: '局部专注',
+    }),
+  );
   applyRoom();
   reducedMotion.addEventListener?.('change', applyRoom, opts);
   app.insertAdjacentHTML(
@@ -331,6 +338,7 @@ function createReference() {
 }
 
 function overBin(e) {
+  if (job.zone) return false;
   const box = $('tool-box').getBoundingClientRect();
   return (
     (!app.classList.contains('immersed') || app.classList.contains('show-tools')) &&
@@ -351,6 +359,7 @@ function inBox(g) {
   return job.stash?.[g.ids[0]] || 0;
 }
 function onTable(g) {
+  if (job.zone) return inRegion(g, job.zone.index, n);
   return !inBox(g) && (!job.edges || g.ids.some(edge));
 }
 function units() {
@@ -365,7 +374,8 @@ function updateBins() {
   if (!list) return;
   const stored = list.filter(inBox).reduce((sum, g) => sum + g.ids.length, 0);
   tool.classList.toggle('selected', !!stored || !!job.edges);
-  tool.dataset.count = stored || '';
+  updateRegion();
+  tool.dataset.count = job.zone ? '' : stored || '';
   const clear = $('clearEdges');
   if (clear) clear.hidden = !job.edges;
   if (free) {
@@ -420,6 +430,7 @@ function thumbnail(g, src) {
   return canvas;
 }
 function openBoxes(focus, initialBox) {
+  if (job.zone) return setRegion(-1);
   if (finished || drag || desk?.busy() || !(free ? desk?.ready() : art?.naturalWidth)) return;
   job.boxes ??= ['暂存'];
   const list = units(),
@@ -482,6 +493,7 @@ function openBoxes(focus, initialBox) {
   }
   function moveTo(k) {
     if (!chosen.size) return;
+    if ([...chosen].some((g) => g.locked)) return toast('请先解锁组合再收纳');
     modal.close();
     changeBins(
       () => {

@@ -129,13 +129,14 @@ function resumePreview(j) {
     const painter = makePainter(canvas, photo, j);
     let state = j.done;
     if (j.free) {
-      const visible = j.groups.filter(
-        (g) =>
-          !j.stash?.[g.ids[0]] &&
-          (!j.edges ||
-            g.ids.some(
-              (i) => i < j.n || i >= j.n * (j.n - 1) || i % j.n === 0 || i % j.n === j.n - 1,
-            )),
+      const visible = j.groups.filter((g) =>
+        j.zone
+          ? inRegion(g, j.zone.index, j.n)
+          : !j.stash?.[g.ids[0]] &&
+            (!j.edges ||
+              g.ids.some(
+                (i) => i < j.n || i >= j.n * (j.n - 1) || i % j.n === 0 || i % j.n === j.n - 1,
+              )),
       );
       const items = (visible.length ? visible : j.groups).flatMap((g) =>
         g.ids.map((i) => ({ i, x: g.x + (i % j.n), y: g.y + Math.floor(i / j.n) })),

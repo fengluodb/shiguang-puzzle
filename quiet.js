@@ -22,7 +22,7 @@ function openQuiet() {
             '<button data-sound="' +
             i +
             '">' +
-            ic(['surf', 'rain', 'breeze', 'fire', 'cup'][i]) +
+            ic(['surf', 'rain', 'breeze', 'fire', 'cup', 'snow'][i]) +
             name +
             '</button>',
         )
@@ -124,10 +124,10 @@ function result() {
       "go('gallery')",
       '<div class="flex">' +
         round('waves', 'openQuiet()', '声音与氛围') +
-        round('eye', 'preview()', '看大图') +
+        round('eye', 'admire()', '静静欣赏') +
         '</div>',
     ) +
-    '<div class="keepsake"><button id="framed" aria-label="欣赏完整画作" onclick="preview()" data-frame="' +
+    '<div class="keepsake"><button id="framed" aria-label="欣赏完整画作" onclick="app.classList.contains(\'admiring\')?leaveArtwork():admire()" data-frame="' +
     frame +
     '">' +
     img(id) +
@@ -193,6 +193,7 @@ function traceSeams(c) {
 }
 function showArtwork(from) {
   go('result');
+  admire();
   const frame = $('framed');
   if (reducedMotion.matches || !frame.animate) return;
   const image = frame.querySelector('img');
@@ -218,13 +219,4 @@ function showArtwork(from) {
     fill: 'both',
   });
   dissolve.onfinish = () => seams.remove();
-  app.querySelectorAll('.dedication > *').forEach((el, i) => {
-    el.animate(
-      [
-        { opacity: 0, transform: 'translateY(8px)' },
-        { opacity: 1, transform: 'none' },
-      ],
-      { delay: 740 + i * 115, duration: 650, fill: 'backwards', easing: 'ease-out' },
-    );
-  });
 }

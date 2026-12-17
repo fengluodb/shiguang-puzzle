@@ -144,3 +144,25 @@ test('Light overlaps stay put and a single cannot bury itself within an assembly
   assert.deepEqual(single, before);
   assert.deepEqual(fixed, { ids: [0, 1, 4], x: 0, y: 0 });
 });
+
+test('A pinned assembly stays anchored through a join and tidying', () => {
+  const a = { ids: [1, 2], x: 3.25, y: -1.5, locked: true };
+  const b = piece(0, 3.2, -1.45);
+  const groups = [a, b, { ids: [4, 5], x: -3, y: 4 }, piece(7)];
+  assert.equal(joinGroups(groups, b, 4, 0.1), true);
+  assert.equal(b.locked, true);
+  for (const ratio of [0.48, 1, 2.5]) {
+    spread(groups, 4, ratio);
+    assert.deepEqual([b.x, b.y], [3.25, -1.5]);
+    for (const other of groups.filter((g) => g !== b)) {
+      for (const i of other.ids)
+        for (const j of b.ids)
+          assert.ok(
+            Math.max(
+              Math.abs(other.x + (i % 4) - b.x - (j % 4)),
+              Math.abs(other.y + Math.floor(i / 4) - b.y - Math.floor(j / 4)),
+            ) > 1,
+          );
+    }
+  }
+});

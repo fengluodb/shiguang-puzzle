@@ -54,7 +54,7 @@ test(
     assert.equal(await page.getAttribute('#silence', 'aria-pressed'), 'true');
     assert.equal(await page.evaluate(() => typeof window.peak), 'undefined');
     await tap('#silence');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       await tap('[data-sound="' + i + '"]');
       await page.waitForFunction(() => window.peak() > 0.001);
       assert.equal(await page.getAttribute('[data-sound="' + i + '"]', 'aria-pressed'), 'true');
@@ -86,6 +86,7 @@ test(
     await page.touchscreen.tap(b.x + b.width * 0.875, b.y + b.height * 0.875);
     await page.waitForSelector('#framed');
     assert.equal(await page.locator('dialog[open], #framed canvas').count(), 0);
+    await tap('#framed');
     await tap('[data-sample="2"]');
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await tap('nav button:nth-child(3)');

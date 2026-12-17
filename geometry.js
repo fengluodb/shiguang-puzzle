@@ -51,6 +51,11 @@ function joinGroups(groups, active, size, reach, visible = () => true) {
   active.x = hit.g.x;
   active.y = hit.g.y;
   do {
+    if (hit.g.locked) {
+      active.locked = true;
+      active.x = hit.g.x;
+      active.y = hit.g.y;
+    }
     active.ids.push(...hit.g.ids);
     groups.splice(groups.indexOf(hit.g), 1);
     hit = connections(groups.filter(visible), active, size)[0];
@@ -94,10 +99,14 @@ function spread(groups, size, ratio, phone = false) {
   const single = groups.filter((g) => g.ids.length === 1);
   const built = groups.filter((g) => g.ids.length > 1).sort((a, b) => b.ids.length - a.ids.length);
   const placed = [];
+  const pinned = built.find((g) => g.locked);
+  const centre = pinned ? limits(pinned, size) : null;
+  const cx = pinned ? pinned.x + centre.l + centre.w / 2 : 0,
+    cy = pinned ? pinned.y + centre.t + centre.h / 2 : 0;
   function put(g, l, t) {
     const box = limits(g, size);
-    g.x = l - box.l;
-    g.y = t - box.t;
+    g.x = cx + l - box.l;
+    g.y = cy + t - box.t;
     placed.push({ l, t, r: l + box.w, b: t + box.h });
   }
   function available(x, y, w, h) {
@@ -105,7 +114,9 @@ function spread(groups, size, ratio, phone = false) {
       (p) => p.l >= x + w + 0.395 || p.r <= x - 0.395 || p.t >= y + h + 0.395 || p.b <= y - 0.395,
     );
   }
+  if (pinned) placed.push({ l: -centre.w / 2, t: -centre.h / 2, r: centre.w / 2, b: centre.h / 2 });
   for (const g of built) {
+    if (g === pinned) continue;
     const { w, h } = limits(g, size);
     let best = null,
       score = Infinity;
@@ -155,8 +166,8 @@ function spread(groups, size, ratio, phone = false) {
   single.forEach((g, k) => {
     const { x, y } = cells[k],
       i = g.ids[0];
-    g.x = x - 0.5 - (i % size) + (Math.random() - 0.5) * 0.068;
-    g.y = y - 0.5 - Math.floor(i / size) + (Math.random() - 0.5) * 0.068;
+    g.x = cx + x - 0.5 - (i % size) + (Math.random() - 0.5) * 0.068;
+    g.y = cy + y - 0.5 - Math.floor(i / size) + (Math.random() - 0.5) * 0.068;
   });
 }
 

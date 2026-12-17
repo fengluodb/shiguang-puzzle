@@ -6,7 +6,7 @@ function mount() {
     ic('eye') +
     '原图</button><button id="tool-box" onclick="openBoxes()">' +
     ic('box') +
-    '分类</button><button class="lit" onclick="tips()">' +
+    '分类</button><button class="lit" id="tool-bulb" onclick="openHints()">' +
     ic('bulb') +
     '提示</button><button onclick="reorder()">' +
     ic('shuffle') +
@@ -23,6 +23,7 @@ function mount() {
     draw();
     pieces();
     bindBoard();
+    if (job.zone) guideRegion();
     $('pieces').onpointerdown = grab;
   };
   art.src = images[id];
@@ -48,7 +49,11 @@ function draw() {
     ctx.restore();
     ctx.strokeStyle = '#ffffffe8';
     ctx.lineWidth = 1.85;
-    paths.forEach((p) => ctx.stroke(p));
+    paths.forEach((p, i) => {
+      ctx.globalAlpha = job.done.includes(i) ? 0.19 : 1;
+      ctx.stroke(p);
+    });
+    ctx.globalAlpha = 1;
     for (const i of [hover, hint])
       if (i >= 0 && !job.done.includes(i)) {
         ctx.fillStyle = i === hint ? '#ffc23496' : '#fffa';
@@ -58,15 +63,22 @@ function draw() {
         ctx.stroke(paths[i]);
       }
   }
-  $('count').textContent = job.done.length + ' / ' + n * n;
-  $('bar').style.width = (job.done.length * 100) / (n * n) + '%';
+  const total = job.zone ? (n * n) / 4 : n * n;
+  const amount = job.zone
+    ? job.done.filter((i) => regionOf(i, n) === job.zone.index).length
+    : job.done.length;
+  $('count').textContent = (job.zone ? '这一区 · ' : '') + amount + ' / ' + total;
+  $('bar').style.width = (amount * 100) / total + '%';
 }
 function edge(i) {
   return i < n || i >= n * (n - 1) || i % n === 0 || i % n === n - 1;
 }
 function remaining() {
   return job.order.filter(
-    (i) => !job.stash?.[i] && !job.done.includes(i) && (!edgeOnly || edge(i)),
+    (i) =>
+      (job.zone ? regionOf(i, n) === job.zone.index : !job.stash?.[i]) &&
+      !job.done.includes(i) &&
+      (!edgeOnly || edge(i)),
   );
 }
 function pieceCanvas(i) {
@@ -128,7 +140,7 @@ function pieces() {
   if (!left.length && !finished) {
     const take = document.createElement('button');
     take.className = 'takeOut secondary';
-    take.textContent = '打开分类盒取回碎片';
+    take.textContent = job.zone ? '这一区拼好了 · 返回整桌' : '打开分类盒取回碎片';
     take.onclick = () => openBoxes();
     box.append(take);
   }
@@ -168,12 +180,14 @@ function reorder() {
   pick(-1);
   save();
 }
-function tips() {
-  if (finished || !$('pieces').querySelector('.piece')) return;
+function tips(level = 1) {
+  if (finished) return;
+  if (!$('pieces').querySelector('.piece'))
+    return toast(job.zone ? '这一区拼好了' : '请从分类盒取回碎片');
   if (selected < 0) selected = Number($('pieces').firstChild.dataset.i);
-  hint = selected;
-  scale = 1;
-  transform(0, 0);
+  if (level === 2) return place(selected, selected);
+  hint = level === 0 ? -1 : selected;
+  if (level === 1) guideRegion();
   pieces();
   draw();
 }
@@ -184,7 +198,8 @@ function place(i, dest) {
     draw();
     return;
   }
-  if (job.stash?.[i]) return;
+  if (job.zone ? regionOf(i, n) !== job.zone.index : job.stash?.[i]) return;
+  if (job.zone) storeIn({ ids: [i] }, 0);
   job.done.push(i);
   job.ts = Date.now();
   selected = hint = hover = -1;
@@ -202,6 +217,14 @@ function place(i, dest) {
   if (!reducedMotion.matches) {
     const r = $('board').getBoundingClientRect(),
       m = $('mat').getBoundingClientRect();
+    const tile = pieceCanvas(i);
+    const cell = r.width / n;
+    tile.className = 'settle-piece';
+    tile.style.width = cell * 1.4 + 'px';
+    tile.style.left = r.left - m.left + ((i % n) + 0.5) * cell - $('mat').clientLeft + 'px';
+    tile.style.top = r.top - m.top + (Math.floor(i / n) + 0.5) * cell - $('mat').clientTop + 'px';
+    $('mat').append(tile);
+    tile.onanimationend = () => tile.remove();
     const glow = document.createElement('div');
     glow.className = 'snapGlow';
     glow.style.cssText =
@@ -420,7 +443,8 @@ function bindGuidedEvents() {
   window.addEventListener('resize', () => {
     if (screenId === 'game' && !free) {
       stopDrag();
-      transform(tx, ty);
+      if (job.zone) guideRegion();
+      else transform(tx, ty);
       pieces();
       draw();
     } else if (screenId === 'home') {

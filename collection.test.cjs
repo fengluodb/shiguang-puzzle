@@ -1,48 +1,4 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-const url = process.env.GAME_URL || pathToFileURL(path.join(__dirname, 'index.html')).href;
-let chromium;
-try {
-  ({ chromium } = require('playwright'));
-} catch (e) {
-  if (e.code !== 'MODULE_NOT_FOUND') throw e;
-}
-const options = { skip: !chromium && 'Install Playwright to run browser tests' };
-async function open(t, width, height) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  t.after(() => browser.close());
-  const touch = width < 1000;
-  const p = await browser.newPage({
-    viewport: { width, height },
-    isMobile: touch,
-    hasTouch: touch,
-    reducedMotion: 'reduce',
-  });
-  const errors = [];
-  p.on('pageerror', (e) => errors.push(e.message));
-  p.setDefaultTimeout(12000);
-  await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  const press = (selector) => p.locator(selector).first()[touch ? 'tap' : 'click']();
-  const shot = async (name) => {
-    assert.equal(
-      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      true,
-      name,
-    );
-    if (process.env.SHOTS)
-      await p.screenshot({
-        path: path.join(process.env.SHOTS, name + width + '.jpg'),
-        quality: 78,
-        fullPage: true,
-      });
-  };
-  await p.evaluate(() => {
-    data.mute = true;
-  });
-  return { p, errors, press, shot };
-}
+const { open, options, test, assert } = require('./browser.cjs');
 for (const [w, h] of [
   [390, 844],
   [844, 390],
@@ -81,7 +37,8 @@ for (const [w, h] of [
     await p.evaluate(() =>
       job.order.filter((i) => !job.done.includes(i)).forEach((i) => place(i, i)),
     );
-    await p.waitForSelector('#framed');
+    await p.waitForSelector('.admiring #framed');
+    await press('#framed');
     await shot('end');
     await press('#playFilm');
     await p.waitForFunction(() => Number(document.querySelector('#seekFilm')?.value) > 0);
@@ -116,7 +73,8 @@ for (const [w, h] of [
     await press('.wide');
     await p.waitForSelector('.piece');
     await p.evaluate(() => job.order.forEach((i) => place(i, i)));
-    await p.waitForSelector('#framed');
+    await p.waitForSelector('.admiring #framed');
+    await press('#framed');
     await press('.finish-actions .cta');
     assert.equal(await p.locator('.collected').count(), 2);
     await press('.collected:last-child');
@@ -171,7 +129,8 @@ test('Free desk joins, undo, reload and finish a legacy save', options, async (t
   await press('.poster');
   await p.waitForFunction(() => desk?.ready());
   await move([1.5, -1.5], [1.5, 0.5]);
-  await p.waitForSelector('#framed');
+  await p.waitForSelector('.admiring #framed');
+  await press('#framed');
   assert.equal(await p.evaluate(() => data.collection[entryKey].film.steps.length), 2);
   await press('#playFilm');
   await p.waitForFunction(() => Number(document.querySelector('#seekFilm')?.value) > 0);

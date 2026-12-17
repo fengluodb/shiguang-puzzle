@@ -5,7 +5,7 @@ function mountDesk() {
     '<div class="summary"><span>自由拼图 · ' +
     n * n +
     ' 片</span><div class="track"><div id="bar"></div></div><span id="joins"></span></div>' +
-    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><button id="clearEdges" hidden onclick="toggleEdges()">仅边缘 ×</button><button id="emptyDesk" hidden onclick="openBoxes()"></button><aside id="shelfPanel" hidden aria-label="暂存托盘"><button id="shelfClose" aria-label="收起托盘">' +
+    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><button id="pinGroup" hidden></button><button id="clearEdges" hidden onclick="toggleEdges()">仅边缘 ×</button><button id="emptyDesk" hidden onclick="openBoxes()"></button><aside id="shelfPanel" hidden aria-label="暂存托盘"><button id="shelfClose" aria-label="收起托盘">' +
     ic('right') +
     '</button><b id="shelfTotal"></b><div id="shelfItems"></div><button id="shelfSave" disabled>收起选中</button></aside><div id="scrollGuide" hidden><i></i></div></div>' +
     '<div id="instruction" role="status"></div><div class="tools flex">' +
@@ -13,7 +13,7 @@ function mountDesk() {
       ['eye', '原图', 'studio.reference()'],
       ['box', '分类', 'openBoxes()'],
       ['shelf', '托盘', 'desk.toggleShelf()'],
-      ['bulb', '提示', 'desk.suggest()'],
+      ['bulb', '提示', 'openHints()'],
       ['undo', '撤回', 'desk.undo()'],
       ['shuffle', '整理', 'desk.tidy()'],
       ['fit', '全览', 'desk.toggleView()'],
@@ -48,6 +48,7 @@ function mountDesk() {
     pinch = null,
     choice = null,
     suggestion = null,
+    release = null,
     flash = null,
     stamp = 0,
     saveTimer;
@@ -56,7 +57,7 @@ function mountDesk() {
   let phone = false,
     overview = false,
     previousView = null;
-  const largeMode = () => phone && size === 6;
+  const largeMode = () => phone && size === 6 && !job.zone;
   let groups = job.groups || job.order.map((i) => ({ ids: [i], x: 0, y: 0 }));
   const activeGroups = () =>
     groups.filter((g) => onTable(g) || (action?.fromShelf && action.moving && action.g === g));
@@ -74,6 +75,7 @@ function mountDesk() {
   }
   let changingShelf = false;
   function toggleShelf() {
+    if (job.zone) return;
     if (action || touches.size || finished || !ready) return;
     changingShelf = true;
     shelf.hidden = !shelf.hidden;
@@ -86,7 +88,7 @@ function mountDesk() {
     const stored = groups.filter((g) => inBox(g) === 1);
     const count = stored.reduce((n, g) => n + g.ids.length, 0);
     shelfTool.dataset.count = count || '';
-    $('shelfSave').disabled = !choice;
+    $('shelfSave').disabled = !choice || !!choice.locked;
     $('shelfTotal').textContent = count + ' 片';
     if (shelf.hidden || !ready || action?.fromShelf) return;
     const next = stored.map((g) => g.ids.join(',')).join('|');
@@ -107,6 +109,7 @@ function mountDesk() {
     rack.scrollTop = scroll;
   }
   function overShelf(e) {
+    if (job.zone) return false;
     const within = (el) => {
       const r = el.getBoundingClientRect();
       return (
@@ -130,7 +133,7 @@ function mountDesk() {
     return carrying(e) || receive;
   }
   function stash(g, before) {
-    if (!g || finished || action || touches.size || inBox(g)) return;
+    if (!g || g.locked || job.zone || finished || action || touches.size || inBox(g)) return;
     remember(before || snapshot());
     if (before) {
       const original = JSON.parse(before).find((item) => item.ids[0] === g.ids[0]);
@@ -236,6 +239,34 @@ function mountDesk() {
     shiftTime = performance.now();
   }
 
+  function setArea(index) {
+    manage(
+      () => {
+        restoreRegion(groups);
+        if (index < 0) return;
+        const saved = {};
+        for (const g of groups.filter((g) => inRegion(g, index, size))) {
+          saved[g.ids[0]] = { x: g.x, y: g.y, length: g.ids.length, box: inBox(g) };
+          storeIn(g, 0);
+        }
+        job.zone = { index, saved, edges: !!job.edges };
+        job.edges = false;
+        spread(activeGroups(), size, width / height);
+      },
+      index < 0 ? '已回到整桌' : regionLabels[id][index] + ' · 点「整桌」返回',
+    );
+  }
+  const pin = $('pinGroup');
+  pin.onclick = () => {
+    if (!choice || action || finished || touches.size) return;
+    remember(snapshot());
+    const lock = !choice.locked;
+    for (const g of groups) delete g.locked;
+    if (lock) choice.locked = true;
+    schedule();
+    persist();
+    update(lock ? '已锁定位置，仍可拼入其他碎片' : '组合已解锁');
+  };
   function manage(change, message) {
     if (!ready || action || finished || touches.size) return;
     remember(snapshot());
@@ -295,6 +326,7 @@ function mountDesk() {
     bevel.addColorStop(0, '#fffef1e5');
     bevel.addColorStop(0.62, '#fffdf985');
     bevel.addColorStop(1, '#87684a88');
+    brush.globalAlpha = Math.max(0.14, 1 / Math.sqrt(g.ids.length));
     // One-sided highlights and contact edges along each die-cut contour.
     brush.save();
     brush.translate(0.009, 0.014);
@@ -314,10 +346,27 @@ function mountDesk() {
   }
   function update(msg) {
     updateBins();
+    if (job.zone && !shelf.hidden) {
+      shelf.hidden = true;
+      $('table').classList.remove('with-shelf');
+      shelfTool.classList.remove('selected');
+      shelfTool.setAttribute('aria-expanded', 'false');
+    }
     refreshShelf();
-    const joins = total - groups.length;
-    $('joins').textContent = '已拼合 ' + joins + ' / ' + (total - 1) + ' 次';
-    $('bar').style.width = (100 * joins) / (total - 1) + '%';
+    pin.hidden = !choice || choice.ids.length < 2 || !!action?.moving;
+    if (!pin.hidden)
+      pin.innerHTML = choice.locked
+        ? ic('unlock') + '解锁'
+        : ic('lock') + (groups.some((g) => g.locked) ? '改锁这组' : '锁定这组');
+    const count = job.zone ? total / 4 : total;
+    const joins = count - (job.zone ? activeGroups().length : groups.length);
+    app.querySelector('.summary span:first-child').textContent =
+      (job.zone ? '局部专注' : '自由拼图') + ' · ' + count + ' 片';
+    $('joins').textContent =
+      job.zone && joins === count - 1
+        ? '这一区拼好了'
+        : '已拼合 ' + joins + ' / ' + (count - 1) + ' 次';
+    $('bar').style.width = (100 * joins) / (count - 1) + '%';
     $('tool-undo').disabled = !history.length || finished;
     $('tool-bulb').classList.toggle('selected', !!suggestion);
     const viewButton = $('tool-fit');
@@ -325,13 +374,18 @@ function mountDesk() {
     viewButton.innerHTML = ic(back ? 'zoom' : 'fit') + (back ? '大块' : '全览');
     viewButton.title = back ? '返回大块视图' : '全览 (0)';
     status.textContent =
+      (job.zone && regionDone(job.zone.index) ? '这一区拼好了 · 点「整桌」继续' : '') ||
       msg ||
       (finished
         ? '拼好了！'
         : suggestion
-          ? '把两处金色圆点对齐，松手拼合'
+          ? suggestion.length === 1
+            ? '看看这块碎片的颜色和形状'
+            : '把两处金色圆点对齐，松手拼合'
           : choice
-            ? '已选中 ' + choice.ids.length + ' 片 · 拖动任意一片可移动整组'
+            ? choice.locked
+              ? '组合已锁定 · 点「解锁」可以移动'
+              : '已选中 ' + choice.ids.length + ' 片 · 拖动任意一片可移动整组'
             : largeMode() && !overview
               ? '滑动空白处找碎片 · 拖动时拼块会浮在指尖上方'
               : joins
@@ -448,6 +502,7 @@ function mountDesk() {
   function remember(before) {
     history.push({
       before,
+      zone: job.zone,
       frames: job.film.steps.length,
       stash: { ...job.stash },
       edges: !!job.edges,
@@ -587,7 +642,7 @@ function mountDesk() {
   function paint(now) {
     frame = 0;
     if (!ready || disposed) return;
-    const held = action?.moving && action.g;
+    const held = action?.moving && !action.g?.locked && action.g;
     showRange();
     if (held && action.p && !action.overBin && !(action.lift && target(held))) {
       const speed = (v, max) =>
@@ -645,6 +700,10 @@ function mountDesk() {
     const bright = flash && age < 420;
     const motion = !reducedMotion.matches;
     const blend = bright ? age / 420 : 1;
+    const liftLeft =
+      release && motion && !held ? Math.pow(Math.max(0, 1 - (now - release.time) / 185), 2) : 0;
+    if (liftLeft) schedule();
+    else release = null;
     const shiftLeft = motion && !held ? Math.pow(Math.max(0, 1 - (now - shiftTime) / 200), 3) : 0;
     if (!shiftLeft) shifts = [];
     if (shifts.length) schedule();
@@ -664,20 +723,29 @@ function mountDesk() {
         position.y - (shift ? shift.dy * shiftLeft : 0),
       );
       const settling = g === flash && bright && motion;
-      if ((g === held && !near && motion) || settling) {
+      const landing = release?.g === g ? liftLeft : 0;
+      if ((g === held && !near && motion) || settling || landing) {
         const k = Math.min(1, 2 / Math.max(box.w, box.h));
         const factor = settling
           ? 1 + 0.033 * k * Math.sin(blend * Math.PI * 3) * Math.exp(-blend * 4)
-          : 1 + k * 0.048 * Math.min(1, Math.max(0, (now - action.started) / 100));
+          : landing
+            ? 1 + k * 0.048 * landing
+            : 1 + k * 0.048 * Math.min(1, Math.max(0, (now - action.started) / 100));
         const x = box.l + box.w / 2,
           y = box.t + box.h / 2;
         ctx.translate(x, y);
         ctx.scale(factor, factor);
         ctx.translate(-x, -y);
-        if (!settling && now - action.started < 105) schedule();
+        if (g === held && now - action.started < 105) schedule();
       }
-      if (g === held) {
-        const lift = motion ? Math.min(1, (now - action.started) / 105) * (near ? 0.26 : 1) : 0.62;
+      if (g === held || settling || landing) {
+        const lift =
+          landing ||
+          (settling
+            ? 0.42 * Math.max(0, 1 - blend * 2.6)
+            : motion
+              ? Math.min(1, (now - action.started) / 105) * (near ? 0.26 : 1)
+              : 0.62);
         ctx.shadowColor = '#25190e68';
         ctx.shadowBlur = (3 + 11 * lift) * dpr;
         ctx.shadowOffsetX = (1 + 3 * lift) * dpr;
@@ -686,7 +754,10 @@ function mountDesk() {
       ctx.drawImage(tile, box.l - 0.34, box.t - 0.34, tile.width / px, tile.height / px);
       ctx.shadowColor = 'transparent';
       if (near && (near.g === g || g === held)) {
+        ctx.shadowColor = '#baffe0';
+        ctx.shadowBlur = motion ? 9 * dpr : 0;
         ring(border, '#ffffef', 4.5);
+        ctx.shadowBlur = 0;
         ring(border, '#379864', 2.3);
       } else if (bright && g === flash) {
         ctx.globalAlpha = motion ? 1 - blend : 1;
@@ -697,6 +768,20 @@ function mountDesk() {
       } else if (held === g || choice === g) {
         ring(border, '#fffdf6', 3.5);
         ring(border, '#50745b', 1.3);
+      }
+      if (g.locked) {
+        const i = g.ids[0];
+        ctx.translate((i % size) + 0.22, Math.floor(i / size) + 0.22);
+        ctx.scale(1 / cam.z, 1 / cam.z);
+        ctx.fillStyle = '#264d40ec';
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.translate(-7, -7);
+        ctx.scale(0.58, 0.58);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke(new Path2D(I.lock));
       }
       ctx.restore();
     }
@@ -721,6 +806,10 @@ function mountDesk() {
         ctx.translate(g.x, g.y);
         ring(localPaths[i], '#fff', 5);
         ring(localPaths[i], '#efa31a', 2.8);
+        if (suggestion.length === 1) {
+          ctx.restore();
+          continue;
+        }
         const x = (i % size) + 0.5,
           y = Math.floor(i / size) + 0.5;
         ctx.beginPath();
@@ -743,6 +832,7 @@ function mountDesk() {
     if (!ready || action || !history.length || finished) return;
     const last = history.pop();
     groups = JSON.parse(last.before);
+    job.zone = last.zone;
     job.film.steps.length = last.frames;
     job.stash = last.stash;
     job.edges = last.edges;
@@ -782,14 +872,9 @@ function mountDesk() {
     persist();
     update('已整理桌面，拼好的组合保持不变');
   }
-  function suggest() {
+  function suggest(level = 1) {
     if (!ready || finished || action) return;
-    if (suggestion) {
-      suggestion = null;
-      update();
-      schedule();
-      return;
-    }
+    suggestion = null;
     let from, conn;
     const shown = activeGroups();
     for (const g of choice ? [choice] : shown) {
@@ -804,11 +889,24 @@ function mountDesk() {
         choice ? '当前碎片没有可见的邻片，试试其他碎片' : '请从分类盒取出更多碎片，或取消边缘筛选',
       );
     const { i, j, g } = conn;
+    if (level === 2) {
+      const moving = from.locked || (!g.locked && from.ids.length > g.ids.length) ? g : from;
+      const target = moving === from ? g : from;
+      remember(snapshot());
+      moving.x = target.x;
+      moving.y = target.y;
+      groups.splice(groups.indexOf(moving), 1);
+      groups.push(moving);
+      drop(moving, 0, target);
+      if (!finished) fit();
+      return;
+    }
     suggestion = [
       [from, i, j],
       [g, j, i],
     ];
-    for (const q of [from, g]) {
+    if (level === 0) suggestion.length = 1;
+    for (const q of level === 0 ? [from] : [from, g]) {
       groups.splice(groups.indexOf(q), 1);
       groups.push(q);
     }
@@ -831,8 +929,15 @@ function mountDesk() {
     } else fit();
     update();
   }
-  function drop(g, radius) {
-    const joined = joinGroups(groups, g, size, radius, onTable);
+  function drop(g, radius, assistedTarget) {
+    const joined = joinGroups(
+      groups,
+      g,
+      size,
+      radius,
+      assistedTarget ? (other) => other === assistedTarget || other === g : onTable,
+    );
+    release = joined ? null : { g, time: performance.now() };
     separate(g);
     choice = suggestion = null;
     if (joined) {
@@ -851,7 +956,9 @@ function mountDesk() {
         return;
       }
       sound.feedback();
-      update('已拼成 ' + g.ids.length + ' 片 · 拖动任意一片可移动整组');
+      update(
+        '已拼成 ' + g.ids.length + (g.locked ? ' 片 · 位置已锁定' : ' 片 · 轻点组合可锁定位置'),
+      );
     } else update();
     schedule();
     persist();
@@ -865,7 +972,7 @@ function mountDesk() {
     };
   }
   function cancel() {
-    if (action?.moving && action.g) {
+    if (action?.moving && action.g && !action.g.locked) {
       groups = JSON.parse(action.before);
       job.groups = groups;
       choice = suggestion = null;
@@ -892,6 +999,16 @@ function mountDesk() {
       dy = p.y - action.start.y;
     if (!action.moving && Math.hypot(dx, dy) < (action.touch ? 7 : 4)) return;
     const g = action.g;
+    if (g?.locked) {
+      if (!action.moving) {
+        action.moving = true;
+        choice = g;
+        suggestion = null;
+        schedule();
+        update('这组已锁定，轻点后可解锁');
+      }
+      return;
+    }
     if (!action.moving && g) {
       action.started = performance.now();
       action.before = snapshot();
@@ -956,7 +1073,7 @@ function mountDesk() {
         lift: touch && g ? fingerLift(cam.z) : 0,
       };
     } else if (touches.size === 2) {
-      if (action?.moving && action.g) {
+      if (action?.moving && action.g && !action.g.locked) {
         groups = JSON.parse(action.before);
         job.groups = groups;
         choice = suggestion = null;
@@ -980,7 +1097,7 @@ function mountDesk() {
       zoomAround(mid, (pinch.camera.z * mid.d) / pinch.d, pinch, pinch.camera);
     } else if (action) {
       move(p);
-      if (action.moving && action.g) {
+      if (action.moving && action.g && !action.g.locked) {
         action.overBin = setReceiving(e);
       }
     }
@@ -998,6 +1115,11 @@ function mountDesk() {
     const a = action,
       radius = reach();
     action = null;
+    if (a.moving && a.g?.locked) {
+      update();
+      schedule();
+      return;
+    }
     if (a.moving && a.g) {
       setReceiving(null);
       if (a.fromShelf) {
@@ -1095,6 +1217,7 @@ function mountDesk() {
     ready: () => ready,
     selected: () => choice,
     manage,
+    setArea,
     toggleShelf,
     dispose,
     suggest,
