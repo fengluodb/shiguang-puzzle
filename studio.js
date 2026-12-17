@@ -47,6 +47,7 @@ function mountStudio() {
   const palette = document.createElement('div');
   palette.className = 'extras';
   palette.innerHTML =
+    round('waves', 'openQuiet()', '声音与氛围') +
     round('texture', 'openTextures()', '桌面材质') +
     round('expand', 'studio.immerse()', '沉浸模式');
   header.firstElementChild.after(palette);
@@ -76,6 +77,7 @@ function mountStudio() {
     toggle.setAttribute('aria-label', active ? '退出沉浸' : '沉浸模式');
     toggle.title = active ? '退出沉浸 (F / Esc)' : '沉浸模式 (F)';
     app.classList.toggle('immersed', active);
+    if (active) startIdle();
     if (focused) toggle.focus({ preventScroll: true });
     if (!ctrl.signal.aborted) ref?.clamp();
   }
@@ -83,15 +85,25 @@ function mountStudio() {
   let timer,
     native = false,
     ref;
+  let idle;
+  function startIdle() {
+    clearTimeout(idle);
+    app.classList.remove('resting');
+    idle = setTimeout(() => {
+      if (!modal.open && !app.querySelector('.wake :focus-visible')) app.classList.add('resting');
+    }, 4200);
+  }
   function reveal() {
     if (!app.classList.contains('immersed')) return;
+    startIdle();
     clearTimeout(timer);
     app.classList.add('show-tools');
     timer = setTimeout(() => app.classList.remove('show-tools'), 3500);
   }
   function leave() {
     clearTimeout(timer);
-    app.classList.remove('show-tools');
+    clearTimeout(idle);
+    app.classList.remove('show-tools', 'resting');
     setImmersed(false);
     if (native && document.fullscreenElement === document.documentElement)
       document.exitFullscreen().catch(() => {});
@@ -121,7 +133,26 @@ function mountStudio() {
   document.addEventListener(
     'pointermove',
     (e) => {
-      if (e.pointerType === 'mouse' && !e.buttons && innerHeight - e.clientY < 55) reveal();
+      if (!app.classList.contains('immersed') || e.pointerType !== 'mouse' || e.buttons) return;
+      if (innerHeight - e.clientY < 55 || tools.contains(e.target)) reveal();
+      else if (app.classList.contains('resting')) startIdle();
+    },
+    opts,
+  );
+  app.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!app.classList.contains('immersed')) return;
+      startIdle();
+      if (e.target.closest('.play') && !e.target.closest('#mat,.tray,.tools')) reveal();
+    },
+    opts,
+  );
+  wake.addEventListener('focusin', startIdle, opts);
+  modal.addEventListener(
+    'close',
+    () => {
+      if (app.classList.contains('immersed')) startIdle();
     },
     opts,
   );

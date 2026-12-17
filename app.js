@@ -20,6 +20,11 @@ const names = ['夏日海湾', '窗边午睡', '花田列车', '月光面包房'
     '把这一刻，拼成一幅画。',
   ];
 const I = {
+  waves: 'M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4',
+  rain: 'M5 14a4 4 0 0 1 .6-7.9A6 6 0 0 1 17 7a4 4 0 1 1 1.5 7.7M9 13l-2 5m7-5-3 8m7-4-1 3',
+  breeze: 'M3 8h10a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2.5-2.5M4 16h9a2.5 2.5 0 1 1-2.5 2.5',
+  surf: 'M2 8q2.5-4 5 0t5 0 5 0 5 0M2 13q2.5-4 5 0t5 0 5 0 5 0M2 18q2.5-4 5 0t5 0 5 0 5 0',
+  fire: 'M12 2c1 6-8 8-8 13a8 8 0 0 0 16-1c0-3-2-5-3-6 0 2-1 3-2 3 1-4-1-7-3-9Zm0 11c0 2-3 3-3 5a3 3 0 1 0 6 0c0-2-1-3-3-5Z',
   grip: 'M8 6h.1M8 12h.1M8 18h.1M14 6h.1M14 12h.1M14 18h.1',
   opacity: 'M12 2C8 7 5 10 5 14a7 7 0 0 0 14 0c0-4-3-7-7-12ZM12 9v9q6-2 0-9',
   texture: 'M3 7l9-4 9 4-9 4-9-4ZM3 12l9 4 9-4M3 17l9 4 9-4',
@@ -89,6 +94,7 @@ try {
 } catch {
   storage = false;
 }
+data.quiet = { ...quietDefaults, ...data.quiet };
 function save() {
   try {
     const value = transientPhoto
@@ -141,13 +147,13 @@ function toggleAudio() {
   document
     .querySelectorAll('.audio')
     .forEach((el) => (el.innerHTML = ic(data.mute ? 'off' : 'on')));
-  if (!data.mute) chime([610]);
+  sound.sync();
   if (screenId === 'me') render();
-  toast(data.mute ? '已关闭音效' : '已开启音效');
+  toast(data.mute ? '已静音' : '已恢复声音');
 }
 function audioButton() {
   return (
-    '<button class="audio round" aria-label="切换音效" onclick="toggleAudio()">' +
+    '<button class="audio round" aria-label="切换静音" onclick="toggleAudio()">' +
     ic(data.mute ? 'off' : 'on') +
     '</button>'
   );
@@ -164,6 +170,7 @@ function topbar(t, action, right = '') {
   );
 }
 function go(where) {
+  app.inert = false;
   studio?.dispose();
   studio = null;
   clearTimeout(tid);
@@ -175,6 +182,9 @@ function go(where) {
     desk = null;
   }
   screenId = where;
+  const playing = where === 'game' || where === 'result';
+  document.body.classList.toggle('night', playing && data.quiet.night);
+  sound.enter(playing);
   filter = 0;
   window.scrollTo(0, 0);
   render();
@@ -405,7 +415,7 @@ function me() {
   return (
     '<div class="profile"><div class="top"><h1>我的</h1></div><div class="list"><button onclick="toggleAudio()">' +
     ic(data.mute ? 'off' : 'on') +
-    '拼接音效<span>' +
+    '游戏声音<span>' +
     (data.mute ? '已关' : '已开') +
     '</span></button><button onclick="data.guide=!data.guide;save();render()">' +
     ic('eye') +
@@ -501,7 +511,7 @@ function help() {
           ? freeText
           : easyText) +
       (screenId === 'game'
-        ? '<br><br>顶部可切换桌面材质和沉浸模式。再点原位的「退出」恢复界面。沉浸时点右上角「···」调出工具。再次点「原图」可关闭参考窗。'
+        ? '<br><br>顶部的声波按钮可调整音景和夜间模式。点全屏图标进入沉浸模式，轻点桌面空白处或移动鼠标可唤醒工具。再点原位的「退出」恢复界面。沉浸时点右上角「···」调出工具。再次点「原图」可关闭参考窗。'
         : '') +
       '</p><div class="keys">电脑快捷键　F 沉浸，空格查看原图，H 提示，Z 撤回，0 全览，+ / − 缩放。</div><button class="cta" onclick="modal.close()">知道了</button>',
   );
@@ -570,46 +580,9 @@ function guideSetting() {
   save();
   render();
 }
-function result() {
-  return (
-    topbar('我的收藏', "go('gallery')", round('eye', 'preview()', '看大图')) +
-    '<div class="result"><figure class="print">' +
-    img(id) +
-    '</figure><div><div class="medal flex">' +
-    ic('check') +
-    n * n +
-    ' 片 · 已收入画廊</div><h1>' +
-    names[id] +
-    '</h1><p>' +
-    lines[id] +
-    '</p><button class="cta wide" onclick="go(\'gallery\')">查看画廊' +
-    ic('arrow') +
-    '</button><button class="link" onclick="origin=\'gallery\';go(\'choose\')">再拼一次</button></div></div>'
-  );
-}
 function preview() {
   dialog(img(id) + round('close', 'modal.close()', '关闭'));
   modal.className = 'photo';
-}
-let audioCtx;
-function chime(notes) {
-  if (data.mute || !window.AudioContext) return;
-  try {
-    audioCtx ??= new AudioContext();
-    audioCtx.resume();
-    notes.forEach((f, i) => {
-      const t = audioCtx.currentTime + i * 0.1,
-        o = audioCtx.createOscillator(),
-        g = audioCtx.createGain();
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.exponentialRampToValueAtTime(0.065, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(t);
-      o.stop(t + 0.4);
-    });
-  } catch {}
 }
 let job,
   art,
@@ -665,37 +638,27 @@ function play(fresh = false) {
   go('game');
 }
 function gameMenu() {
-  if (free) {
-    dialog(
-      head('自由拼图') +
-        '<button class="secondary" onclick="toggleAudio();gameMenu()">' +
-        ic(data.mute ? 'off' : 'on') +
-        (data.mute ? '开启' : '关闭') +
-        '音效</button><button class="secondary" onclick="help()">' +
-        ic('help') +
-        '玩法说明</button><button class="secondary" onclick="restart()">' +
-        ic('restart') +
-        '重新开始</button><button class="secondary" onclick="go(\'choose\')">' +
-        ic('grid') +
-        '切换玩法或难度</button><button class="cta" onclick="go(\'home\')">返回首页</button>',
-    );
-    return;
-  }
   dialog(
-    head('拼图选项') +
-      '<button class="secondary" onclick="job.guide=!job.guide;save();draw();modal.close()">' +
-      ic('eye') +
-      (job.guide ? '隐藏' : '显示') +
-      '底图</button><button class="secondary" onclick="toggleAudio();gameMenu()">' +
-      ic(data.mute ? 'off' : 'on') +
-      (data.mute ? '开启' : '关闭') +
-      '音效</button><button class="secondary" onclick="help()">' +
+    head(free ? '自由拼图' : '拼图选项') +
+      (free
+        ? ''
+        : '<button class="secondary" onclick="job.guide=!job.guide;save();draw();modal.close()">' +
+          ic('eye') +
+          (job.guide ? '隐藏' : '显示') +
+          '底图</button>') +
+      '<button class="secondary" onclick="openQuiet()">' +
+      ic('waves') +
+      '声音与氛围</button>' +
+      '<button class="secondary" onclick="help()">' +
       ic('help') +
-      '玩法说明</button><button class="secondary" onclick="restart()">' +
+      '玩法说明</button>' +
+      '<button class="secondary" onclick="restart()">' +
       ic('restart') +
-      '重新开始</button><button class="secondary" onclick="go(\'choose\')">' +
+      '重新开始</button>' +
+      '<button class="secondary" onclick="go(\'choose\')">' +
       ic('grid') +
-      '切换玩法或难度</button><button class="cta" onclick="go(\'home\')">返回首页</button>',
+      '切换玩法或难度</button>' +
+      '<button class="cta" onclick="go(\'home\')">返回首页</button>',
   );
 }
 function restart() {

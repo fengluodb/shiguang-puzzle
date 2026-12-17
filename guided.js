@@ -38,6 +38,7 @@ function draw() {
   ctx.globalAlpha = 1;
   if (finished) {
     ctx.drawImage(art, 0, 0, 1000, 1000);
+    traceSeams(ctx);
   } else {
     const full = new Path2D();
     job.done.forEach((i) => full.addPath(paths[i]));
@@ -75,6 +76,11 @@ function pieceCanvas(i) {
     u = 1000 / n;
   ctx.scale(320 / (1.4 * u), 320 / (1.4 * u));
   ctx.translate((0.2 - (i % n)) * u, (0.2 - Math.floor(i / n)) * u);
+  ctx.save();
+  ctx.translate(0, 0.022 * u);
+  ctx.fillStyle = '#b3956c';
+  ctx.fill(paths[i]);
+  ctx.restore();
   ctx.clip(paths[i]);
   ctx.drawImage(art, 0, 0, 1000, 1000);
   ctx.strokeStyle = '#ffffffaf';
@@ -173,21 +179,14 @@ function place(i, dest) {
   job.done.push(i);
   job.ts = Date.now();
   selected = hint = hover = -1;
-  finished = job.done.length === n * n;
-  if (finished) {
-    delete data.jobs[key()];
-    data.collection[key()] = { id, n, ts: job.ts };
-    chime([523, 659, 784, 1046]);
-    scale = 1;
-    transform(0, 0);
-    const sid = session;
-    setTimeout(() => {
-      if (screenId === 'game' && session === sid) go('result');
-    }, 720);
-  } else {
-    data.jobs[key()] = job;
-    chime([520 + 22 * (job.done.length % 5), 780]);
+  if (job.done.length === n * n) {
+    completePuzzle($('board').getBoundingClientRect());
+    draw();
+    pieces();
+    return;
   }
+  data.jobs[key()] = job;
+  sound.feedback();
   save();
   draw();
   pieces();
@@ -207,6 +206,16 @@ function place(i, dest) {
     $('mat').append(glow);
     glow.onanimationend = () => glow.remove();
   }
+}
+function dragTarget(d, e) {
+  const dest = locate(e.clientX, e.clientY - d.dy);
+  if (dest === d.i || (d.touch && locate(e.clientX, e.clientY) === d.i)) return d.i;
+  const r = $('board').getBoundingClientRect(),
+    cell = r.width / n;
+  const dx = e.clientX - r.x - ((d.i % n) + 0.5) * cell,
+    dy = e.clientY - d.dy - r.y - (Math.floor(d.i / n) + 0.5) * cell;
+  const margin = Math.min(cell * 0.11, 8);
+  return Math.max(Math.abs(dx), Math.abs(dy)) < cell * 0.5 + margin ? d.i : dest;
 }
 function locate(x, y) {
   const r = $('board').getBoundingClientRect(),
@@ -270,8 +279,10 @@ function bindBoard() {
   };
   m.onpointerup = (e) => {
     if (!pts.delete(e.pointerId)) return;
-    if (pan && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 8 && selected >= 0)
-      place(selected, locate(e.clientX, e.clientY));
+    if (pan && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) < 8) {
+      if (selected >= 0) place(selected, locate(e.clientX, e.clientY));
+      else studio.reveal();
+    }
     pan = init = null;
   };
   m.onpointercancel = () => {
@@ -356,8 +367,14 @@ function bindGuidedEvents() {
     if (drag.mode === 'move' && drag.b) {
       carrying(e);
       showGhost(e.clientX, e.clientY, false);
-      let dest = locate(e.clientX, e.clientY - drag.dy);
-      if (drag.touch && locate(e.clientX, e.clientY) === drag.i) dest = drag.i;
+      const dest = dragTarget(drag, e);
+      if (dest === drag.i && !reducedMotion.matches) {
+        const r = $('board').getBoundingClientRect(),
+          cell = r.width / n;
+        ghost.style.left = r.x + ((drag.i % n) + 0.5) * cell + 'px';
+        ghost.style.top = r.y + (Math.floor(drag.i / n) + 0.5) * cell + 'px';
+        ghost.style.width = cell * 1.4 + 'px';
+      }
       if (dest !== hover) {
         hover = dest;
         draw();
@@ -375,8 +392,7 @@ function bindGuidedEvents() {
     }
     if (!d.b) return;
     if (d.mode === 'move') {
-      let dest = locate(e.clientX, e.clientY - d.dy);
-      if (d.touch && locate(e.clientX, e.clientY) === d.i) dest = d.i;
+      const dest = dragTarget(d, e);
       if (overBin(e)) {
         pick(d.i);
         openBoxes();

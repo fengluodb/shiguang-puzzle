@@ -47,7 +47,6 @@ function mountDesk() {
     suggestion = null,
     flash = null,
     stamp = 0,
-    winningTimer,
     saveTimer;
   const scrollGuide = $('scrollGuide');
   let wasImmersed = false;
@@ -101,14 +100,23 @@ function mountDesk() {
     brush.shadowBlur = px * 0.045;
     brush.shadowColor = '#4736165c';
     brush.shadowOffsetY = px * 0.045;
-    brush.fillStyle = '#baa986';
-    brush.translate(0, 0.022);
+    brush.fillStyle = '#ac8966';
+    brush.translate(0, 0.028);
+    brush.fill(border);
+    brush.restore();
+    brush.fillStyle = '#dcc6a4';
+    brush.save();
+    brush.translate(0, 0.014);
     brush.fill(border);
     brush.restore();
     brush.clip(border);
     brush.drawImage(photo, 0, 0, size, size);
-    brush.strokeStyle = '#fffdf9a3';
-    brush.lineWidth = 0.012;
+    const bevel = brush.createLinearGradient(box.l, box.t, box.l + 0.55 * box.w, box.t + box.h);
+    bevel.addColorStop(0, '#fffef1e5');
+    bevel.addColorStop(0.62, '#fffdf985');
+    bevel.addColorStop(1, '#87684a88');
+    brush.strokeStyle = bevel;
+    brush.lineWidth = 0.018;
     brush.stroke(border);
     item.tile = tile;
     item.px = px;
@@ -386,7 +394,20 @@ function mountDesk() {
         schedule();
       }
     }
-    const near = held && !action.overBin && target(held);
+    // Ease the preview toward a valid neighbour, leaving the pointer and
+    // spatial coordinates untouched until the player actually lets go.
+    const candidate = held && !action.overBin && connections(activeGroups(), held, size)[0];
+    const near = candidate?.d <= reach() ? candidate : null;
+    let projected = held;
+    if (near) projected = near.g;
+    else if (candidate && !reducedMotion.matches) {
+      const t = Math.max(0, 1 - (candidate.d - reach()) / Math.min(0.26, 18 / cam.z));
+      const pull = 0.48 * t * t * (3 - 2 * t);
+      projected = {
+        x: held.x + (candidate.g.x - held.x) * pull,
+        y: held.y + (candidate.g.y - held.y) * pull,
+      };
+    }
     ctx.resetTransform();
     ctx.clearRect(0, 0, field.width, field.height);
     ctx.setTransform(
@@ -399,6 +420,11 @@ function mountDesk() {
     );
     if (finished) {
       ctx.drawImage(photo, groups[0].x, groups[0].y, size, size);
+      ctx.save();
+      ctx.translate(groups[0].x, groups[0].y);
+      ctx.scale(size / 1000, size / 1000);
+      traceSeams(ctx);
+      ctx.restore();
       return;
     }
     const age = Math.max(0, now - stamp);
@@ -414,9 +440,8 @@ function mountDesk() {
         continue;
       const { tile, px } = raster(g);
       ctx.save();
-      // Show the actual snapped position before release.
-      const projected = g === held && near ? near.g : g;
-      ctx.translate(projected.x, projected.y);
+      const position = g === held ? projected : g;
+      ctx.translate(position.x, position.y);
       const settling = g === flash && bright && motion;
       if ((g === held && !near && motion) || settling) {
         const k = Math.min(1, 2 / Math.max(box.w, box.h));
@@ -590,20 +615,16 @@ function mountDesk() {
       flash = g;
       stamp = performance.now();
       if (groups.length === 1) {
-        finished = true;
-        cam = extent();
-        delete data.jobs[byKey];
-        data.collection[byKey] = { id, n, free: true, ts: Date.now() };
-        save();
-        chime([523, 659, 784, 1046]);
-        update();
+        const r = field.getBoundingClientRect();
         schedule();
-        winningTimer = setTimeout(() => {
-          if (!disposed) go('result');
-        }, 850);
+        completePuzzle({
+          x: r.left + width / 2 + (g.x - cam.x) * cam.z,
+          y: r.top + height / 2 + (g.y - cam.y) * cam.z,
+          width: size * cam.z,
+        });
         return;
       }
-      chime(g.ids.length > 3 ? [659, 988] : [554, 830]);
+      sound.feedback();
       update('已拼成 ' + g.ids.length + ' 片 · 拖动任意一片可移动整组');
     } else update();
     schedule();
@@ -756,6 +777,7 @@ function mountDesk() {
       remember(a.before);
       drop(a.g);
     } else if (!a.moving) {
+      if (!a.g) studio.reveal();
       choice = choice === a.g ? null : a.g;
       suggestion = null;
       if (choice) {
@@ -787,7 +809,7 @@ function mountDesk() {
     disposed = true;
     cancelAnimationFrame(frame);
     clearTimeout(saveTimer);
-    clearTimeout(winningTimer);
+
     observer.disconnect();
     window.removeEventListener('blur', suspend);
     window.removeEventListener('pagehide', suspend);
