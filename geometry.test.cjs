@@ -1,0 +1,68 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { shape, neighbours, connections, joinGroups, limits, spread } = require('./geometry.js');
+const piece = (i, x = 0, y = 0) => ({ ids: [i], x, y });
+for (const size of [4, 6, 8, 10]) {
+  test(size + ' × ' + size + ' — only real neighbours snap within tolerance', () => {
+    for (const [a, b] of [
+      [0, size + 1],
+      [0, 2],
+      [size - 1, size],
+      [3, 3 + size * 2],
+    ]) {
+      const groups = [piece(a), piece(b)];
+      assert.equal(joinGroups(groups, groups[0], size, 0.43), false);
+    }
+    const distant = [piece(0), piece(1, 0.6)];
+    assert.equal(joinGroups(distant, distant[0], size, 0.43), false);
+    const bridge = [piece(0), piece(2), piece(1, 0.22, -0.1), piece(size + 1)];
+    assert(joinGroups(bridge, bridge[2], size, 0.31));
+    assert.equal(bridge.length, 1);
+    assert.deepEqual(
+      bridge[0].ids.sort((a, b) => a - b),
+      [0, 1, 2, size + 1],
+    );
+    const signs = Array(size * size).fill(1);
+    for (let i = 0; i < signs.length; i++) {
+      for (const j of neighbours(i, size)) assert(neighbours(j, size).includes(i));
+      assert.doesNotMatch(shape(i, signs, signs, size), /NaN|undefined/);
+    }
+  });
+  test(size + ' × ' + size + ' — assemble, rearrange and solve in 60 orders', () => {
+    let seed = 76423;
+    const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    for (let run = 0; run < 60; run++) {
+      const count = size * size,
+        ratio = [0.5, 1, 1.6, 3][run % 4];
+      const groups = Array.from({ length: count }, (_, i) => piece(i));
+      const tidy = () => {
+        spread(groups, size, ratio);
+        const all = groups.flatMap((g) => g.ids);
+        assert.equal(new Set(all).size, count);
+        assert.equal(all.length, count);
+        const rects = groups.map((g) => ({ ...limits(g, size), x: g.x, y: g.y }));
+        for (const a of rects)
+          for (const b of rects)
+            if (a !== b) {
+              assert(
+                a.x + a.r + 0.35 < b.x + b.l ||
+                  a.y + a.b + 0.35 < b.y + b.t ||
+                  b.x + b.r + 0.35 < a.x + a.l ||
+                  b.y + b.b + 0.35 < a.y + a.t,
+              );
+            }
+      };
+      tidy();
+      while (groups.length > 1) {
+        const active = groups[Math.floor(random() * groups.length)];
+        const hits = connections(groups, active, size);
+        const target = hits[Math.floor(random() * hits.length)].g;
+        active.x = target.x + 0.14;
+        active.y = target.y + 0.16;
+        assert(joinGroups(groups, active, size, 0.36));
+        if (random() < 0.05) tidy();
+      }
+      assert.equal(groups[0].ids.length, count);
+    }
+  });
+}
