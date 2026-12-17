@@ -53,11 +53,32 @@ function mountStudio() {
   app.dataset.finish = data.finish || 'paper';
   app.insertAdjacentHTML(
     'beforeend',
-    '<div class="wake">' +
-      round('shrink', 'studio.leave()', '退出沉浸') +
-      round('etc', 'studio.reveal()', '显示工具') +
-      '</div>',
+    '<div class="wake">' + round('etc', 'studio.reveal()', '显示工具') + '</div>',
   );
+  const wake = app.querySelector('.wake');
+  const toggle = palette.lastElementChild;
+  toggle.classList.add('immersion-toggle');
+  toggle.title = '沉浸模式 (F)';
+  // Keep the original hit target when the header disappears. Fullscreen can
+  // resize the viewport, so CSS constrains this position to the safe area.
+  function setImmersed(active) {
+    if (active === app.classList.contains('immersed')) return;
+    const focused = document.activeElement === toggle;
+    if (active) {
+      const rect = toggle.getBoundingClientRect();
+      wake.style.setProperty('--exit-x', rect.left + rect.width / 2 + 'px');
+      wake.style.setProperty('--exit-y', rect.top + 'px');
+      wake.prepend(toggle);
+    } else {
+      palette.append(toggle);
+    }
+    toggle.innerHTML = active ? ic('shrink') + '<span>退出</span>' : ic('expand');
+    toggle.setAttribute('aria-label', active ? '退出沉浸' : '沉浸模式');
+    toggle.title = active ? '退出沉浸 (F / Esc)' : '沉浸模式 (F)';
+    app.classList.toggle('immersed', active);
+    if (focused) toggle.focus({ preventScroll: true });
+    if (!ctrl.signal.aborted) ref?.clamp();
+  }
   const tools = app.querySelector('.tools');
   let timer,
     native = false,
@@ -70,17 +91,16 @@ function mountStudio() {
   }
   function leave() {
     clearTimeout(timer);
-    app.classList.remove('immersed', 'show-tools');
+    app.classList.remove('show-tools');
+    setImmersed(false);
     if (native && document.fullscreenElement === document.documentElement)
       document.exitFullscreen().catch(() => {});
     native = false;
-    if (!ctrl.signal.aborted) ref?.clamp();
   }
   async function immerse() {
     if (app.classList.contains('immersed')) return leave();
     modal.close();
-    app.classList.add('immersed');
-    ref?.clamp();
+    setImmersed(true);
     if (document.fullscreenEnabled && !document.fullscreenElement) {
       try {
         await document.documentElement.requestFullscreen();

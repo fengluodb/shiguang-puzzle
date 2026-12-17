@@ -2001,10 +2001,29 @@ dialog.boxes {
 .game.immersed .wake {
   display: flex;
   position: fixed;
-  top: calc(10px + env(safe-area-inset-top));
-  right: calc(14px + env(safe-area-inset-right));
-  gap: 6px;
+  --wake-top: max(env(safe-area-inset-top), var(--exit-y));
+  top: var(--wake-top);
+  right: calc(3px + env(safe-area-inset-right));
   z-index: 18;
+}
+.game.immersed .immersion-toggle {
+  position: fixed;
+  top: var(--wake-top);
+  left: clamp(
+    calc(6px + env(safe-area-inset-left)),
+    calc(var(--exit-x) - 42px),
+    calc(100vw - 134px - env(safe-area-inset-right))
+  );
+  width: 84px;
+  border-radius: 24px;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--pine);
+}
+.game.immersed .immersion-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 .wake .round {
   background: #fffef7de;

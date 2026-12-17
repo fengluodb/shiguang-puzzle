@@ -501,7 +501,7 @@ function help() {
           ? freeText
           : easyText) +
       (screenId === 'game'
-        ? '<br><br>顶部可切换桌面材质和沉浸模式。沉浸时点右上角「···」调出工具。再次点「原图」可关闭参考窗。'
+        ? '<br><br>顶部可切换桌面材质和沉浸模式。再点原位的「退出」恢复界面。沉浸时点右上角「···」调出工具。再次点「原图」可关闭参考窗。'
         : '') +
       '</p><div class="keys">电脑快捷键　F 沉浸，空格查看原图，H 提示，Z 撤回，0 全览，+ / − 缩放。</div><button class="cta" onclick="modal.close()">知道了</button>',
   );
