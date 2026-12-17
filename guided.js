@@ -289,40 +289,6 @@ function showGhost(x, y, large) {
     Math.max(0, y - drag.dy) +
     'px';
 }
-window.addEventListener('pointermove', (e) => {
-  if (!drag || drag.pid !== e.pointerId) return;
-  const dx = e.clientX - drag.x,
-    dy = e.clientY - drag.y;
-  if (Math.hypot(dx, dy) < 8 && !drag.mode) return;
-  if (drag.mode === 'swipe' && drag.b && dy < -34) {
-    drag.mode = 'move';
-    selected = drag.i;
-    hint = -1;
-  }
-  if (!drag.mode || (drag.mode === 'hold' && Math.hypot(dx, dy) > 9)) {
-    clearTimeout(drag.timer);
-    drag.mode =
-      drag.mode !== 'hold' &&
-      drag.touch &&
-      Math.abs(dx) > Math.abs(dy) * 1.65 &&
-      (innerWidth < innerHeight || !drag.b)
-        ? 'swipe'
-        : 'move';
-    if (drag.mode === 'move' && drag.b) {
-      selected = drag.i;
-      hint = -1;
-    }
-  }
-  if (drag.mode === 'move' && drag.b) {
-    showGhost(e.clientX, e.clientY, false);
-    let dest = locate(e.clientX, e.clientY - drag.dy);
-    if (drag.touch && locate(e.clientX, e.clientY) === drag.i) dest = drag.i;
-    if (dest !== hover) {
-      hover = dest;
-      draw();
-    }
-  }
-});
 function stopDrag() {
   if (!drag) return;
   clearTimeout(drag.timer);
@@ -331,34 +297,70 @@ function stopDrag() {
   drag = null;
   hover = -1;
 }
-window.addEventListener('pointerup', (e) => {
-  if (!drag || drag.pid !== e.pointerId) return;
-  const d = drag,
-    dx = e.clientX - d.x;
-  stopDrag();
-  if (d.mode === 'swipe') {
-    if (Math.abs(dx) > 32) paging(dx < 0 ? 1 : -1);
-    return;
-  }
-  if (!d.b) return;
-  if (d.mode === 'move') {
-    let dest = locate(e.clientX, e.clientY - d.dy);
-    if (d.touch && locate(e.clientX, e.clientY) === d.i) dest = d.i;
-    pieces();
-    place(d.i, dest);
-  } else pick(selected === d.i ? -1 : d.i);
-});
-window.addEventListener('pointercancel', () => {
-  stopDrag();
-  if (screenId === 'game' && !free) draw();
-});
-window.addEventListener('resize', () => {
-  if (screenId === 'game' && !free) {
+function bindGuidedEvents() {
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || drag.pid !== e.pointerId) return;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
+    if (Math.hypot(dx, dy) < 8 && !drag.mode) return;
+    if (drag.mode === 'swipe' && drag.b && dy < -34) {
+      drag.mode = 'move';
+      selected = drag.i;
+      hint = -1;
+    }
+    if (!drag.mode || (drag.mode === 'hold' && Math.hypot(dx, dy) > 9)) {
+      clearTimeout(drag.timer);
+      drag.mode =
+        drag.mode !== 'hold' &&
+        drag.touch &&
+        Math.abs(dx) > Math.abs(dy) * 1.65 &&
+        (innerWidth < innerHeight || !drag.b)
+          ? 'swipe'
+          : 'move';
+      if (drag.mode === 'move' && drag.b) {
+        selected = drag.i;
+        hint = -1;
+      }
+    }
+    if (drag.mode === 'move' && drag.b) {
+      showGhost(e.clientX, e.clientY, false);
+      let dest = locate(e.clientX, e.clientY - drag.dy);
+      if (drag.touch && locate(e.clientX, e.clientY) === drag.i) dest = drag.i;
+      if (dest !== hover) {
+        hover = dest;
+        draw();
+      }
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!drag || drag.pid !== e.pointerId) return;
+    const d = drag,
+      dx = e.clientX - d.x;
     stopDrag();
-    transform(tx, ty);
-    pieces();
-    draw();
-  } else if (screenId === 'home') {
-    render();
-  }
-});
+    if (d.mode === 'swipe') {
+      if (Math.abs(dx) > 32) paging(dx < 0 ? 1 : -1);
+      return;
+    }
+    if (!d.b) return;
+    if (d.mode === 'move') {
+      let dest = locate(e.clientX, e.clientY - d.dy);
+      if (d.touch && locate(e.clientX, e.clientY) === d.i) dest = d.i;
+      pieces();
+      place(d.i, dest);
+    } else pick(selected === d.i ? -1 : d.i);
+  });
+  window.addEventListener('pointercancel', () => {
+    stopDrag();
+    if (screenId === 'game' && !free) draw();
+  });
+  window.addEventListener('resize', () => {
+    if (screenId === 'game' && !free) {
+      stopDrag();
+      transform(tx, ty);
+      pieces();
+      draw();
+    } else if (screenId === 'home') {
+      render();
+    }
+  });
+}

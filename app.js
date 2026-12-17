@@ -752,4 +752,5 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+bindGuidedEvents();
 render();
