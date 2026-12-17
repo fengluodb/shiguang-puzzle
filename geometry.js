@@ -45,15 +45,15 @@ function connections(groups, active, size) {
     }
   return pairs.sort((a, b) => a.d - b.d);
 }
-function joinGroups(groups, active, size, reach) {
-  let hit = connections(groups, active, size)[0];
+function joinGroups(groups, active, size, reach, visible = () => true) {
+  let hit = connections(groups.filter(visible), active, size)[0];
   if (!hit || hit.d > reach) return false;
   active.x = hit.g.x;
   active.y = hit.g.y;
   do {
     active.ids.push(...hit.g.ids);
     groups.splice(groups.indexOf(hit.g), 1);
-    hit = connections(groups, active, size)[0];
+    hit = connections(groups.filter(visible), active, size)[0];
   } while (hit && hit.d <= reach);
   return true;
 }
@@ -75,7 +75,7 @@ function limits(g, size) {
 // Keep four lanes across the short axis on a phone and leave room to join
 // pieces in the middle. Only lay out loose pieces, never split a cluster.
 function spread(groups, size, ratio, phone = false) {
-  if (phone && size === 6 && groups.every((g) => g.ids.length === 1)) {
+  if (phone && size === 6 && groups.length === 36 && groups.every((g) => g.ids.length === 1)) {
     let k = 0;
     for (let row = 0; row < 11; row++) {
       for (let col = 0; col < 4; col++) {
@@ -129,7 +129,7 @@ function spread(groups, size, ratio, phone = false) {
   let cols = 1,
     rows = 1,
     best = Infinity;
-  const needed = Math.ceil(size * size * 1.24);
+  const needed = Math.ceil(groups.length * 1.24);
   for (let c = 2; c <= needed; c++) {
     const r = Math.ceil(needed / c);
     const score = Math.abs(Math.log(c / r / ratio)) + (0.36 * (c * r - needed)) / needed;

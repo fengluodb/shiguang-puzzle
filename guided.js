@@ -2,9 +2,11 @@ function mount() {
   const sid = ++session;
   app.innerHTML =
     topbar(names[id], "go('home')", round('more', 'gameMenu()', '拼图选项')) +
-    '<div class="progress flex"><div class="track"><div id="bar"></div></div><b id="count"></b></div><div class="play"><div><div id="mat"><canvas id="board" width="1600" height="1600" aria-label="拼图区域"></canvas></div><div class="tools flex"><button onclick="preview()">' +
+    '<div class="progress flex"><div class="track"><div id="bar"></div></div><b id="count"></b></div><div class="play"><div><div id="mat"><canvas id="board" width="1600" height="1600" aria-label="拼图区域"></canvas></div><div class="tools flex"><button id="tool-eye" onclick="studio.reference()">' +
     ic('eye') +
-    '原图</button><button class="lit" onclick="tips()">' +
+    '原图</button><button id="tool-box" onclick="openBoxes()">' +
+    ic('box') +
+    '分类</button><button class="lit" onclick="tips()">' +
     ic('bulb') +
     '提示</button><button onclick="reorder()">' +
     ic('shuffle') +
@@ -62,7 +64,9 @@ function edge(i) {
   return i < n || i >= n * (n - 1) || i % n === 0 || i % n === n - 1;
 }
 function remaining() {
-  return job.order.filter((i) => !job.done.includes(i) && (!edgeOnly || edge(i)));
+  return job.order.filter(
+    (i) => !job.stash?.[i] && !job.done.includes(i) && (!edgeOnly || edge(i)),
+  );
 }
 function pieceCanvas(i) {
   const c = document.createElement('canvas');
@@ -86,6 +90,7 @@ function pieces() {
     edgeOnly = false;
     left = remaining();
   }
+  updateBins();
   const pages = Math.max(1, Math.ceil(left.length / cap));
   page = Math.max(0, Math.min(pages - 1, page));
   $('filters').innerHTML = ['全部', '边缘']
@@ -105,6 +110,13 @@ function pieces() {
   $('pg').nextElementSibling.disabled = page >= pages - 1;
   const box = $('pieces');
   box.replaceChildren();
+  if (!left.length && !finished) {
+    const take = document.createElement('button');
+    take.className = 'takeOut secondary';
+    take.textContent = '打开分类盒取回碎片';
+    take.onclick = () => openBoxes();
+    box.append(take);
+  }
   for (const i of left.slice(page * cap, page * cap + cap)) {
     const b = document.createElement('button');
     b.className = 'piece' + (i === selected ? ' selected' : '');
@@ -119,7 +131,8 @@ function pieces() {
   }
 }
 function changeFilter(v) {
-  if (v && !job.order.some((i) => edge(i) && !job.done.includes(i))) return toast('边缘已经拼好啦');
+  if (v && !job.order.some((i) => edge(i) && !job.stash?.[i] && !job.done.includes(i)))
+    return toast('托盘里没有边缘碎片');
   edgeOnly = !!v;
   page = 0;
   pick(-1);
@@ -141,7 +154,7 @@ function reorder() {
   save();
 }
 function tips() {
-  if (finished || !$('pieces').firstChild) return;
+  if (finished || !$('pieces').querySelector('.piece')) return;
   if (selected < 0) selected = Number($('pieces').firstChild.dataset.i);
   hint = selected;
   scale = 1;
@@ -156,6 +169,7 @@ function place(i, dest) {
     draw();
     return;
   }
+  if (job.stash?.[i]) return;
   job.done.push(i);
   job.ts = Date.now();
   selected = hint = hover = -1;
@@ -177,6 +191,22 @@ function place(i, dest) {
   save();
   draw();
   pieces();
+  if (!reducedMotion.matches) {
+    const r = $('board').getBoundingClientRect(),
+      m = $('mat').getBoundingClientRect();
+    const glow = document.createElement('div');
+    glow.className = 'snapGlow';
+    glow.style.cssText =
+      'left:' +
+      (r.left - m.left + (((i % n) + 0.5) * r.width) / n - 6) +
+      'px;top:' +
+      (r.top - m.top + ((Math.floor(i / n) + 0.5) * r.height) / n - 6) +
+      'px;width:' +
+      (r.width / n) * 1.45 +
+      'px';
+    $('mat').append(glow);
+    glow.onanimationend = () => glow.remove();
+  }
 }
 function locate(x, y) {
   const r = $('board').getBoundingClientRect(),
@@ -250,7 +280,7 @@ function bindBoard() {
   };
 }
 function grab(e) {
-  if (!e.isPrimary || drag || finished || e.button !== 0) return;
+  if (e.target.closest('.takeOut') || !e.isPrimary || drag || finished || e.button !== 0) return;
   const b = e.target.closest('.piece');
   e.preventDefault();
   $('pieces').setPointerCapture(e.pointerId);
@@ -293,6 +323,7 @@ function stopDrag() {
   if (!drag) return;
   clearTimeout(drag.timer);
   if (drag.b) drag.b.style.opacity = '';
+  carrying(null);
   ghost.hidden = true;
   drag = null;
   hover = -1;
@@ -323,6 +354,7 @@ function bindGuidedEvents() {
       }
     }
     if (drag.mode === 'move' && drag.b) {
+      carrying(e);
       showGhost(e.clientX, e.clientY, false);
       let dest = locate(e.clientX, e.clientY - drag.dy);
       if (drag.touch && locate(e.clientX, e.clientY) === drag.i) dest = drag.i;
@@ -345,6 +377,11 @@ function bindGuidedEvents() {
     if (d.mode === 'move') {
       let dest = locate(e.clientX, e.clientY - d.dy);
       if (d.touch && locate(e.clientX, e.clientY) === d.i) dest = d.i;
+      if (overBin(e)) {
+        pick(d.i);
+        openBoxes();
+        return;
+      }
       pieces();
       place(d.i, dest);
     } else pick(selected === d.i ? -1 : d.i);

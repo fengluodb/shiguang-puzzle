@@ -1589,3 +1589,587 @@ nav .current:before {
   border-radius: inherit;
   background: #547865ad;
 }
+
+/* Play surfaces. The same materials double as the theme picker samples. */
+[data-finish='paper'] {
+  --surface:
+    radial-gradient(#7f83652b 0.7px, transparent 1.1px) 0 0/17px 17px,
+    radial-gradient(ellipse at 52% 47%, #f5f1e4, #e9e5d6);
+}
+[data-finish='oak'],
+[data-finish='walnut'] {
+  --surface:
+    repeating-radial-gradient(
+      ellipse 110% 6% at 15% 46%,
+      transparent 0 4px,
+      #471f0711 6px,
+      transparent 8px 11px
+    ),
+    repeating-linear-gradient(1deg, #70310008 0 1px, transparent 3px 6px),
+    linear-gradient(115deg, #fff2 0%, transparent 60%), var(--wood, #dfbd94);
+}
+[data-finish='walnut'] {
+  --wood: #614032;
+}
+[data-finish='felt'],
+[data-finish='night'] {
+  --surface:
+    repeating-linear-gradient(43deg, transparent 0 2px, #00000007 2px 3px),
+    repeating-linear-gradient(-37deg, #ffffff08 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 55% 43%, #ffffff09, #0002), var(--fabric, #325b50);
+}
+[data-finish='night'] {
+  --fabric: #283344;
+}
+[data-finish='linen'] {
+  --surface:
+    repeating-linear-gradient(90deg, #745a4215 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, #fffe 0 0.35px, transparent 0.35px 3px), #d8cebb;
+}
+.game #table,
+.game .tray,
+.swatch,
+.game:not(.desk) #mat {
+  background: var(--surface);
+}
+.game:not(.desk):is([data-finish='felt'], [data-finish='night'], [data-finish='walnut'])
+  .tray
+  :is(.filters button:not(.on), .paging, .round) {
+  color: white;
+}
+.game:is([data-finish='felt'], [data-finish='night'], [data-finish='walnut']) #scrollGuide i {
+  background: #fff9;
+}
+.textures {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 17px 14px;
+  margin: 14px 0 4px;
+}
+.textures button {
+  font-size: 14px;
+}
+.swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76px;
+  border-radius: 14px;
+  margin-bottom: 6px;
+  border: 1px solid #77694922;
+}
+.swatch svg {
+  display: none;
+}
+.textures [aria-pressed='true'] .swatch {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--pine);
+}
+.textures [aria-pressed='true'] svg {
+  display: block;
+  border-radius: 50%;
+  background: #fffffff2;
+  color: var(--pine);
+  padding: 4px;
+  width: 29px;
+  height: 29px;
+}
+.game .top .extras {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.game .top {
+  justify-content: start;
+  gap: 6px;
+}
+.game .top > b {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.game .top > .round:last-child {
+  margin-left: auto;
+}
+.game .top .round {
+  min-width: 40px;
+}
+.game .top .extras svg {
+  width: 20px;
+}
+.game .tools button.selected {
+  color: #aa6114;
+}
+.game .tools {
+  gap: 0;
+}
+.game:not(.desk) .tools button {
+  width: 18%;
+  min-width: 38px;
+  height: 48px;
+  justify-content: center;
+}
+.game.desk .tools {
+  max-width: 910px;
+}
+#tool-box {
+  position: relative;
+}
+#tool-box:not([data-count=''])[data-count]:after {
+  content: attr(data-count);
+  position: absolute;
+  top: 0;
+  right: 5%;
+  background: #ad6429;
+  color: white;
+  line-height: 16px;
+  font: 600 10px/16px system-ui;
+  min-width: 16px;
+  padding: 0 3px;
+  border-radius: 20px;
+}
+#emptyDesk,
+#clearEdges {
+  position: absolute;
+  z-index: 2;
+  padding: 9px 14px;
+  font-weight: 600;
+  font-size: 13px;
+  background: var(--paper);
+  box-shadow: 0 1px 8px #24221220;
+  border-radius: 22px;
+}
+#emptyDesk,
+.takeOut {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+.takeOut {
+  position: absolute;
+}
+#clearEdges {
+  right: 10px;
+  top: 9px;
+}
+#reference {
+  position: fixed;
+  z-index: 19;
+  touch-action: none;
+  border-radius: 15px;
+  box-shadow:
+    0 2px 4px #2624161c,
+    0 9px 28px #28251738;
+  padding: 0 5px;
+  background: color-mix(in srgb, var(--paper) calc(var(--alpha, 1) * 100%), transparent);
+  color: var(--pine);
+  border: 1px solid #fff8;
+}
+#reference .ref-head,
+#reference .ref-controls,
+#reference .handle,
+#reference button {
+  display: flex;
+  align-items: center;
+}
+#reference .handle {
+  cursor: move;
+  flex: 1;
+  height: 37px;
+  font-weight: 600;
+  font-size: 13px;
+  gap: 2px;
+}
+#reference button {
+  justify-content: center;
+  border-radius: 10px;
+  min-width: 35px;
+  height: 36px;
+}
+#reference button:hover,
+#reference .selected {
+  background: #dedbcc;
+  color: #283f31;
+}
+#reference svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+#reference .ref-head svg {
+  width: 17px;
+}
+.ref-crop {
+  border-radius: 8px;
+  overflow: hidden;
+  aspect-ratio: 1;
+  opacity: var(--alpha, 1);
+}
+.ref-crop img {
+  height: 100%;
+  transform-origin: center;
+  pointer-events: none;
+}
+.ref-controls {
+  justify-content: space-between;
+}
+#reference [data-ref='resize'] {
+  cursor: nwse-resize;
+}
+#reference.folded {
+  max-width: 142px;
+}
+#reference.folded :is(.ref-crop, .ref-controls, [data-ref='full']) {
+  display: none;
+}
+#reference.folded .ref-head,
+#reference.folded .handle {
+  height: 39px;
+}
+#reference.folded {
+  background: var(--paper);
+}
+dialog.boxes {
+  width: min(94vw, 596px);
+  padding: 20px 24px;
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.bin-options,
+.bin-row,
+#boxForm {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.bin-options button,
+.bin-picker button,
+.bin-row button,
+#boxForm button {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  border-radius: 12px;
+  min-height: 38px;
+  padding: 0 13px;
+  white-space: nowrap;
+  background: #edece2;
+  color: var(--pine);
+}
+.bin-options button {
+  flex: 1;
+  border: 1px solid #cbd6c9;
+  background: var(--paper);
+}
+.bin-options svg {
+  width: 16px;
+  height: 16px;
+}
+.boxes button[aria-pressed='true'],
+#destinations button,
+#boxForm button {
+  background: var(--pine);
+  color: white;
+}
+.bin-picker {
+  margin-bottom: 6px;
+}
+.bin-picker button {
+  background: transparent;
+  font-size: 13px;
+  padding: 0 9px;
+}
+#boxForm input {
+  width: 50%;
+  flex: 1;
+  font: inherit;
+  font-size: 16px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid #c5cdc0;
+  border-radius: 10px;
+  background: var(--paper);
+}
+.bin-row button {
+  border-radius: 24px;
+}
+#sources {
+  margin: 16px 0 3px;
+}
+#selection {
+  font-size: 13px;
+  padding-top: 14px;
+  font-weight: 500;
+}
+#destinations {
+  margin-bottom: 0;
+}
+#destinations button {
+  min-height: 42px;
+}
+#binGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(69px, 1fr));
+  padding: 10px;
+  gap: 7px;
+  background: #e7e4d7;
+  border-radius: 15px;
+  max-height: min(36dvh, 330px);
+  min-height: 85px;
+  overflow-y: auto;
+  align-content: start;
+}
+#binGrid button {
+  position: relative;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  aspect-ratio: 1;
+  min-width: 0;
+}
+#binGrid canvas {
+  width: 100%;
+  display: block;
+  filter: drop-shadow(0 1px 1px #2b211b45);
+}
+#binGrid button[aria-pressed='true'] {
+  background: #f7fcf0;
+  border-color: var(--pine);
+}
+#binGrid button[aria-pressed='true']:after,
+#binGrid button[data-size]:before {
+  position: absolute;
+  font-size: 11px;
+  min-width: 18px;
+  height: 18px;
+  line-height: 18px;
+  background: var(--pine);
+  color: white;
+  border-radius: 11px;
+}
+#binGrid button[aria-pressed='true']:after {
+  content: '✓';
+  top: 0;
+  right: 0;
+}
+#binGrid button[data-size]:before {
+  content: attr(data-size);
+  bottom: 1px;
+  left: 1px;
+  z-index: 1;
+}
+#binGrid:not(:has(button)) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--sub);
+}
+.snapGlow {
+  position: absolute;
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, #fffbe580, #fff1af54 58%, transparent);
+  animation: glimmer 0.38s ease-out both;
+}
+@keyframes glimmer {
+  from {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.35);
+    opacity: 0;
+  }
+}
+.wake {
+  display: none;
+}
+.game.immersed > .top,
+.game.immersed > .summary,
+.game.immersed > #instruction,
+.game.immersed > .progress {
+  display: none;
+}
+.game.immersed .wake {
+  display: flex;
+  position: fixed;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  gap: 6px;
+  z-index: 18;
+}
+.wake .round {
+  background: #fffef7de;
+  box-shadow: 0 1px 7px #182f2c24;
+}
+#app.game.immersed.desk {
+  padding: 0;
+}
+.immersed #table {
+  border-radius: 0;
+  border: none;
+}
+.game.immersed .tools {
+  position: fixed;
+  left: 50%;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(96vw, 810px);
+  padding: 4px;
+  z-index: 15;
+  transform: translate(-50%, 135%);
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 4px 24px #38302124;
+  border-radius: 20px;
+  background: var(--paper);
+  transition:
+    transform 0.22s,
+    opacity 0.22s;
+}
+.game.immersed.show-tools .tools {
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.game.immersed:not(.desk) .play {
+  min-height: var(--room);
+  align-items: center;
+}
+.game.immersed:not(.desk) .play > div:first-child {
+  position: relative;
+  padding-bottom: 59px;
+}
+.game.immersed:not(.desk) .tools {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: 55px;
+  max-width: 430px;
+  transform: translate(-50%, 0);
+}
+.game.immersed:not(.desk) .tray {
+  align-self: center;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .game.immersed:not(.desk) .play {
+    padding: 46px 9px 4px;
+  }
+  .game.immersed:not(.desk) .tray {
+    height: var(--size);
+    align-self: flex-start;
+  }
+  .game.immersed:not(.desk) .tools {
+    padding: 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .game.immersed:not(.desk) .play {
+    padding-top: 48px;
+    justify-content: space-evenly;
+  }
+}
+@media (max-width: 959px) and (orientation: portrait) {
+  .game .top {
+    gap: 1px;
+  }
+  .game .top > .round {
+    width: 39px;
+    min-width: 39px;
+  }
+  .game .top .extras {
+    margin-left: auto;
+    gap: 0;
+    order: 2;
+  }
+  .game .top > .round:last-child {
+    order: 3;
+    margin: 0;
+  }
+  .game .top > b {
+    position: static;
+    transform: none;
+    margin-left: 7px;
+  }
+  .game .top .extras .round {
+    width: 40px;
+  }
+}
+@media (max-width: 650px) {
+  dialog.boxes {
+    padding: 15px;
+  }
+  .bin-options {
+    gap: 5px;
+  }
+  .bin-options button {
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  #binGrid {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 5px;
+  }
+  .bin-row {
+    gap: 6px;
+  }
+  .bin-row button {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  .game.desk .tools {
+    max-width: 100%;
+  }
+}
+@media (max-width: 365px) {
+  .desk .tools #tool-minus,
+  .desk .tools #tool-plus {
+    display: none;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .game .top > b {
+    position: static;
+    transform: none;
+    font-size: 15px;
+  }
+  .game .top > .round:last-child {
+    margin-left: auto;
+  }
+  .desk .summary .track {
+    display: none;
+  }
+  .desk .summary {
+    font-size: 11px;
+  }
+  #binGrid {
+    max-height: 39dvh;
+  }
+}
+#pieces {
+  position: relative;
+}
+.carrying #reference {
+  opacity: 0.16;
+  pointer-events: none;
+}
+.game .tools #tool-box.receiving {
+  background: var(--pine);
+  color: white;
+  border-radius: 14px;
+}
+.game.immersed #clearEdges {
+  top: calc(64px + env(safe-area-inset-top));
+}
+@media (prefers-reduced-motion: reduce) {
+  .game.immersed .tools {
+    transition: none;
+  }
+}

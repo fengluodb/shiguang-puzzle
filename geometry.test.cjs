@@ -91,3 +91,23 @@ test('36-piece phone layout keeps four lanes and leaves central working space', 
     if (w >= 350 && h > w) assert(px >= 57 && px * 5.76 < w);
   }
 });
+test('Hidden pieces cannot attract a neighbour or join through a visible group', () => {
+  const a = piece(0),
+    b = piece(1),
+    c = piece(2),
+    items = [a, b, c];
+  assert.equal(
+    joinGroups(items, a, 6, 0.3, (g) => g !== b),
+    false,
+  );
+  assert(joinGroups(items, a, 6, 0.3, (g) => g !== c));
+  assert.deepEqual(a.ids, [0, 1]);
+  assert.deepEqual(items, [a, c]);
+});
+test('A filtered phone layout can be rearranged without the missing pieces', () => {
+  for (const count of [0, 1, 12, 20, 35]) {
+    const items = Array.from({ length: count }, (_, i) => piece(i));
+    spread(items, 6, 0.52, true);
+    assert(items.every((g) => Number.isFinite(g.x) && Number.isFinite(g.y)));
+  }
+});

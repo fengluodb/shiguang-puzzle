@@ -20,6 +20,14 @@ const names = ['夏日海湾', '窗边午睡', '花田列车', '月光面包房'
     '把这一刻，拼成一幅画。',
   ];
 const I = {
+  grip: 'M8 6h.1M8 12h.1M8 18h.1M14 6h.1M14 12h.1M14 18h.1',
+  opacity: 'M12 2C8 7 5 10 5 14a7 7 0 0 0 14 0c0-4-3-7-7-12ZM12 9v9q6-2 0-9',
+  texture: 'M3 7l9-4 9 4-9 4-9-4ZM3 12l9 4 9-4M3 17l9 4 9-4',
+  expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6M9 21H3v-6',
+  shrink: 'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
+  resize: 'M5 20 20 5M13 20l7-7',
+  box: 'M3 9h18l-1 10q0 2-2 2H6q-2 0-2-2ZM3 9l3-6h12l3 6M9 13h6',
+
   puzzle: 'M4 5h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6Z',
   undo: 'M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-3',
   minus: 'M4 12h16',
@@ -156,6 +164,8 @@ function topbar(t, action, right = '') {
   );
 }
 function go(where) {
+  studio?.dispose();
+  studio = null;
   clearTimeout(tid);
   $('toast').hidden = true;
   modal.close();
@@ -203,6 +213,7 @@ function render() {
   if (screenId === 'game') {
     if (free) desk = mountDesk();
     else mount();
+    studio = mountStudio();
     return;
   }
   app.innerHTML = { home, library, gallery, me, choose, result }[screenId]();
@@ -477,9 +488,9 @@ $('file').onchange = async (e) => {
 
 function help() {
   const freeText =
-    '拖动一块碎片，让它正确的一边靠近相邻碎片。两块出现绿色描边时松手，就会吸在一起。抓住组内任意一片，就能移动整组。<br><br>手机上拖动时，拼块会浮到手指上方。按拼块的位置对齐，出现绿边再松手。36 片开局采用大块视图，滑动空白处找其他碎片，点「全览」查看整桌，再点「大块」返回。<br><br>拖动空白处平移，滚轮或双指缩放。点「提示」找一对相邻碎片，金色圆点标出要拼的两条边。点「整理」可摊开重叠的碎片，已拼好的组合会保留。';
+    '拖动一块碎片，让它正确的一边靠近相邻碎片。两块出现绿色描边时松手，就会吸在一起。抓住组内任意一片，就能移动整组。<br><br>手机上拖动时，拼块会浮到手指上方。按拼块的位置对齐，出现绿边再松手。36 片开局采用大块视图，滑动空白处找其他碎片，点「全览」查看整桌，再点「大块」返回。<br><br>拖动空白处平移，滚轮或双指缩放。点「提示」找一对相邻碎片，金色圆点标出要拼的两条边。点「整理」可摊开重叠的碎片，已拼好的组合会保留。<br><br>点「原图」打开参考窗，拖动标题栏移位，拉右下角调整大小。点「分类」筛选边缘或收纳散片，已拼好的部分会整组移动。将碎片拖到「分类」也能收纳。';
   const easyText =
-    '将碎片拖向拼板的正确位置，也可以点选碎片再点拼板。左右滑动托盘翻页，长按放大碎片。';
+    '将碎片拖向拼板的正确位置，也可以点选碎片再点拼板。左右滑动托盘翻页，长按放大碎片。点「分类」可收纳托盘里的散片。';
   const global = screenId !== 'game' && screenId !== 'choose';
   dialog(
     head(global ? '怎么玩？' : free ? '自由拼图' : '轻松拼图') +
@@ -489,7 +500,10 @@ function help() {
         : free
           ? freeText
           : easyText) +
-      '</p><div class="keys">电脑快捷键　空格查看原图，H 提示，Z 撤回，0 全览，+ / − 缩放。</div><button class="cta" onclick="modal.close()">知道了</button>',
+      (screenId === 'game'
+        ? '<br><br>顶部可切换桌面材质和沉浸模式。沉浸时点右上角「···」调出工具。再次点「原图」可关闭参考窗。'
+        : '') +
+      '</p><div class="keys">电脑快捷键　F 沉浸，空格查看原图，H 提示，Z 撤回，0 全览，+ / − 缩放。</div><button class="cta" onclick="modal.close()">知道了</button>',
   );
 }
 function choose() {
@@ -732,7 +746,16 @@ window.addEventListener('keydown', (e) => {
     preview();
     return;
   }
+  if (e.key.toLowerCase() === 'f' && !e.repeat) {
+    e.preventDefault();
+    studio.immerse();
+    return;
+  }
   if (e.key === 'Escape') {
+    if (app.classList.contains('immersed')) {
+      studio.leave();
+      return;
+    }
     gameMenu();
     return;
   }

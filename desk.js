@@ -5,10 +5,11 @@ function mountDesk() {
     '<div class="summary"><span>自由拼图 · ' +
     n * n +
     ' 片</span><div class="track"><div id="bar"></div></div><span id="joins"></span></div>' +
-    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><div id="scrollGuide" hidden><i></i></div></div>' +
+    '<div id="table"><canvas id="field" aria-label="自由拼图桌面"></canvas><button id="clearEdges" hidden onclick="toggleEdges()">仅边缘 ×</button><button id="emptyDesk" hidden onclick="openBoxes()"></button><div id="scrollGuide"  hidden><i></i></div></div>' +
     '<div id="instruction" role="status"></div><div class="tools flex">' +
     [
-      ['eye', '原图', 'preview()'],
+      ['eye', '原图', 'studio.reference()'],
+      ['box', '分类', 'openBoxes()'],
       ['bulb', '提示', 'desk.suggest()'],
       ['undo', '撤回', 'desk.undo()'],
       ['shuffle', '整理', 'desk.tidy()'],
@@ -49,11 +50,27 @@ function mountDesk() {
     winningTimer,
     saveTimer;
   const scrollGuide = $('scrollGuide');
+  let wasImmersed = false;
   let phone = false,
     overview = false,
     previousView = null;
   const largeMode = () => phone && size === 6;
   let groups = job.groups || job.order.map((i) => ({ ids: [i], x: 0, y: 0 }));
+  const activeGroups = () => groups.filter(onTable);
+  function manage(change, message) {
+    if (!ready || action || finished || touches.size) return;
+    remember(snapshot());
+    change();
+    choice = suggestion = flash = null;
+    overview = false;
+    previousView = null;
+    const all = extent();
+    base = all.z;
+    cam = closeView(all);
+    schedule();
+    persist();
+    update(message);
+  }
   const localPaths = paths.map((p) => {
     const q = new Path2D();
     q.addPath(p, new DOMMatrix().scale(size / 1000));
@@ -98,6 +115,7 @@ function mountDesk() {
     return item;
   }
   function update(msg) {
+    updateBins();
     const joins = total - groups.length;
     $('joins').textContent = '已拼合 ' + joins + ' / ' + (total - 1) + ' 次';
     $('bar').style.width = (100 * joins) / (total - 1) + '%';
@@ -124,11 +142,12 @@ function mountDesk() {
                 : '拖动相邻碎片，出现绿边时松手');
   }
   function extent() {
+    const displayed = activeGroups();
     let l = Infinity,
       t = Infinity,
       r = -Infinity,
       b = -Infinity;
-    for (const g of groups) {
+    for (const g of displayed.length ? displayed : groups) {
       const box = union(g).box;
       l = Math.min(l, g.x + box.l);
       t = Math.min(t, g.y + box.t);
@@ -142,7 +161,22 @@ function mountDesk() {
     };
   }
   function closeView(all) {
-    return largeMode() ? { ...all, z: Math.max(all.z, phoneScale(width, height)) } : all;
+    if (!largeMode()) return all;
+    const z = Math.max(all.z, phoneScale(width, height));
+    // A sparse selection may have no pieces at its centre at phone scale.
+    let nearest = null;
+    for (const g of activeGroups()) {
+      for (const i of g.ids) {
+        const x = g.x + (i % size) + 0.5,
+          y = g.y + Math.floor(i / size) + 0.5;
+        const dx = (x - all.x) * z,
+          dy = (y - all.y) * z;
+        if (Math.abs(dx) < width / 2 - 18 && Math.abs(dy) < height / 2 - 18) return { ...all, z };
+        const distance = Math.hypot(dx, dy);
+        if (!nearest || distance < nearest.distance) nearest = { x, y, distance };
+      }
+    }
+    return nearest ? { x: nearest.x, y: nearest.y, z } : { ...all, z };
   }
   function resize() {
     if (disposed) return;
@@ -153,6 +187,9 @@ function mountDesk() {
     dpr = Math.min(devicePixelRatio || 1, 2, 2600 / Math.max(width, height));
     field.width = Math.round(width * dpr);
     field.height = Math.round(height * dpr);
+    const preserve =
+      ready && width > 0 && height > 0 && (app.classList.contains('immersed') || wasImmersed);
+    wasImmersed = app.classList.contains('immersed');
     if (!job.groups) {
       spread(groups, size, width / height, phone);
       job.groups = groups;
@@ -161,6 +198,11 @@ function mountDesk() {
     base = all.z;
     previousView = null;
     overview = false;
+    if (preserve) {
+      update();
+      schedule();
+      return;
+    }
     if (!ready && job.view && Math.abs(job.view.r - width / height) < 0.05) {
       const saved = job.view;
       overview = largeMode() && !!saved.overview;
@@ -187,7 +229,7 @@ function mountDesk() {
     return JSON.stringify(groups);
   }
   function remember(before) {
-    history.push(before);
+    history.push({ before, stash: { ...job.stash }, edges: !!job.edges });
     if (history.length > 25) history.shift();
   }
   function fit() {
@@ -246,8 +288,9 @@ function mountDesk() {
     const w = world(p);
     ctx.resetTransform();
     for (let k = groups.length - 1; k >= 0; k--) {
-      const g = groups[k],
-        { box, border } = union(g),
+      const g = groups[k];
+      if (!onTable(g)) continue;
+      const { box, border } = union(g),
         x = w.x - g.x,
         y = w.y - g.y;
       if (
@@ -263,7 +306,7 @@ function mountDesk() {
     if (touch) {
       let best = null,
         distance = Math.min(0.63, 0.5 + 6 / cam.z);
-      for (const g of groups)
+      for (const g of activeGroups())
         for (const i of g.ids) {
           const d = Math.hypot(
             w.x - g.x - (i % size) - 0.5,
@@ -282,7 +325,7 @@ function mountDesk() {
     return Math.min(0.43, Math.max(0.22, 16 / cam.z));
   }
   function target(g) {
-    const c = connections(groups, g, size)[0];
+    const c = connections(activeGroups(), g, size)[0];
     return c?.d <= reach() ? c : null;
   }
   function ring(path, color, weight) {
@@ -305,7 +348,7 @@ function mountDesk() {
     const mid = cam[axis];
     let low = mid - half,
       high = mid + half;
-    for (const g of groups) {
+    for (const g of activeGroups()) {
       const b = union(g).box;
       low = Math.min(low, g[axis] + (vertical ? b.t : b.l) - 0.2);
       high = Math.max(high, g[axis] + (vertical ? b.b : b.r) + 0.2);
@@ -324,7 +367,7 @@ function mountDesk() {
     if (!ready || disposed) return;
     const held = action?.moving && action.g;
     showRange();
-    if (held && action.p && !(action.lift && target(held))) {
+    if (held && action.p && !action.overBin && !(action.lift && target(held))) {
       const speed = (v, max) =>
         v < 18
           ? -Math.min(4, (18 - v) * 0.19)
@@ -343,7 +386,7 @@ function mountDesk() {
         schedule();
       }
     }
-    const near = held && target(held);
+    const near = held && !action.overBin && target(held);
     ctx.resetTransform();
     ctx.clearRect(0, 0, field.width, field.height);
     ctx.setTransform(
@@ -358,8 +401,11 @@ function mountDesk() {
       ctx.drawImage(photo, groups[0].x, groups[0].y, size, size);
       return;
     }
-    const bright = flash && now - stamp < 490;
-    for (const g of groups) {
+    const age = Math.max(0, now - stamp);
+    const bright = flash && age < 420;
+    const motion = !reducedMotion.matches;
+    const blend = bright ? age / 420 : 1;
+    for (const g of activeGroups()) {
       const { box, border } = union(g);
       if (
         Math.abs(g.x + box.l + box.w / 2 - cam.x) > (width / cam.z + box.w) / 2 + 0.4 ||
@@ -369,8 +415,21 @@ function mountDesk() {
       const { tile, px } = raster(g);
       ctx.save();
       // Show the actual snapped position before release.
-      const projected = g === held && near && action.lift ? near.g : g;
+      const projected = g === held && near ? near.g : g;
       ctx.translate(projected.x, projected.y);
+      const settling = g === flash && bright && motion;
+      if ((g === held && !near && motion) || settling) {
+        const k = Math.min(1, 2 / Math.max(box.w, box.h));
+        const factor = settling
+          ? 1 + 0.033 * k * Math.sin(blend * Math.PI * 3) * Math.exp(-blend * 4)
+          : 1 + k * 0.048 * Math.min(1, Math.max(0, (now - action.started) / 100));
+        const x = box.l + box.w / 2,
+          y = box.t + box.h / 2;
+        ctx.translate(x, y);
+        ctx.scale(factor, factor);
+        ctx.translate(-x, -y);
+        if (!settling && now - action.started < 105) schedule();
+      }
       if (g === held) {
         ctx.shadowColor = '#291c0b52';
         ctx.shadowBlur = 9 * dpr;
@@ -378,9 +437,15 @@ function mountDesk() {
       }
       ctx.drawImage(tile, box.l - 0.34, box.t - 0.34, tile.width / px, tile.height / px);
       ctx.shadowColor = 'transparent';
-      if ((near && (near.g === g || g === held)) || (bright && g === flash)) {
-        ring(border, '#fcfff6', 5);
-        ring(border, '#289760', 2.8);
+      if (near && (near.g === g || g === held)) {
+        ring(border, '#ffffef', 4.5);
+        ring(border, '#379864', 2.3);
+      } else if (bright && g === flash) {
+        ctx.globalAlpha = motion ? 1 - blend : 1;
+        ctx.shadowColor = '#ffca59';
+        ctx.shadowBlur = motion ? 10 * dpr : 0;
+        ring(border, '#fff4c7', motion ? 3 + blend * 2 : 3);
+        ctx.globalAlpha = 1;
       } else if (held === g || choice === g) {
         ring(border, '#fffdf6', 3.5);
         ring(border, '#50745b', 1.3);
@@ -428,12 +493,27 @@ function mountDesk() {
   }
   function undo() {
     if (!ready || action || !history.length || finished) return;
-    groups = JSON.parse(history.pop());
+    const last = history.pop();
+    groups = JSON.parse(last.before);
+    job.stash = last.stash;
+    job.edges = last.edges;
     job.groups = groups;
     choice = suggestion = flash = null;
     if (largeMode()) {
       previousView = null;
       overview = false;
+      const all = extent();
+      base = all.z;
+      if (
+        !activeGroups().some((g) => {
+          const b = union(g).box;
+          return (
+            Math.abs(g.x + b.l + b.w / 2 - cam.x) < width / (2 * cam.z) &&
+            Math.abs(g.y + b.t + b.h / 2 - cam.y) < height / (2 * cam.z)
+          );
+        })
+      )
+        cam = closeView(all);
       schedule();
       persist();
     } else fit();
@@ -443,7 +523,7 @@ function mountDesk() {
     if (!ready || action || finished) return;
     remember(snapshot());
     choice = suggestion = flash = null;
-    spread(groups, size, width / height, phone);
+    spread(activeGroups(), size, width / height, phone);
     previousView = null;
     overview = false;
     const all = extent();
@@ -462,14 +542,18 @@ function mountDesk() {
       return;
     }
     let from, conn;
-    for (const g of choice ? [choice] : groups) {
-      const c = connections(groups, g, size)[0];
+    const shown = activeGroups();
+    for (const g of choice ? [choice] : shown) {
+      const c = connections(shown, g, size)[0];
       if (c && (!conn || c.d < conn.d)) {
         conn = c;
         from = g;
       }
     }
-    if (!conn) return;
+    if (!conn)
+      return update(
+        choice ? '当前碎片没有可见的邻片，试试其他碎片' : '请从分类盒取出更多碎片，或取消边缘筛选',
+      );
     const { i, j, g } = conn;
     suggestion = [
       [from, i, j],
@@ -499,7 +583,7 @@ function mountDesk() {
     update();
   }
   function drop(g) {
-    const joined = joinGroups(groups, g, size, reach());
+    const joined = joinGroups(groups, g, size, reach(), onTable);
     choice = suggestion = null;
     if (joined) {
       cache.delete(g);
@@ -519,7 +603,7 @@ function mountDesk() {
         }, 850);
         return;
       }
-      chime([554, 830]);
+      chime(g.ids.length > 3 ? [659, 988] : [554, 830]);
       update('已拼成 ' + g.ids.length + ' 片 · 拖动任意一片可移动整组');
     } else update();
     schedule();
@@ -539,6 +623,7 @@ function mountDesk() {
       job.groups = groups;
       choice = suggestion = null;
     }
+    carrying(null);
     touches.clear();
     action = pinch = null;
     if (ready && !disposed) {
@@ -552,6 +637,7 @@ function mountDesk() {
     if (!action.moving && Math.hypot(dx, dy) < (action.touch ? 7 : 4)) return;
     const g = action.g;
     if (!action.moving && g) {
+      action.started = performance.now();
       action.before = snapshot();
       groups.splice(groups.indexOf(g), 1);
       groups.push(g);
@@ -619,6 +705,7 @@ function mountDesk() {
         job.groups = groups;
         choice = suggestion = null;
       }
+      carrying(null);
       action = null;
       pinch = { ...pair(), camera: { ...cam } };
       schedule();
@@ -635,7 +722,12 @@ function mountDesk() {
     if (pinch && touches.size === 2) {
       const mid = pair();
       zoomAround(mid, (pinch.camera.z * mid.d) / pinch.d, pinch, pinch.camera);
-    } else if (action) move(p);
+    } else if (action) {
+      move(p);
+      if (action.moving && action.g) {
+        action.overBin = carrying(e);
+      }
+    }
   };
   field.onpointerup = (e) => {
     if (!touches.delete(e.pointerId)) return;
@@ -650,6 +742,17 @@ function mountDesk() {
     const a = action;
     action = null;
     if (a.moving && a.g) {
+      carrying(null);
+      if (overBin(e)) {
+        groups = JSON.parse(a.before);
+        job.groups = groups;
+        suggestion = flash = null;
+        choice = groups.find((g) => g.ids.includes(a.g.ids[0]));
+        schedule();
+        update();
+        openBoxes(choice);
+        return;
+      }
       remember(a.before);
       drop(a.g);
     } else if (!a.moving) {
@@ -709,5 +812,18 @@ function mountDesk() {
     persist();
   };
   photo.src = images[id];
-  return { dispose, suggest, undo, fit, toggleView, zoom, tidy, busy: () => !!touches.size };
+  return {
+    photo,
+    ready: () => ready,
+    selected: () => choice,
+    manage,
+    dispose,
+    suggest,
+    undo,
+    fit,
+    toggleView,
+    zoom,
+    tidy,
+    busy: () => !!touches.size,
+  };
 }
