@@ -395,6 +395,7 @@ function mountDesk() {
       spread(groups, size, width / height, phone);
       job.groups = groups;
     }
+    if (!job.film) startFilm(job, groups);
     const all = extent();
     base = all.z;
     if (changingShelf) {
@@ -445,7 +446,12 @@ function mountDesk() {
     return JSON.stringify(groups);
   }
   function remember(before) {
-    history.push({ before, stash: { ...job.stash }, edges: !!job.edges });
+    history.push({
+      before,
+      frames: job.film.steps.length,
+      stash: { ...job.stash },
+      edges: !!job.edges,
+    });
     if (history.length > 25) history.shift();
   }
   function fit() {
@@ -737,6 +743,7 @@ function mountDesk() {
     if (!ready || action || !history.length || finished) return;
     const last = history.pop();
     groups = JSON.parse(last.before);
+    job.film.steps.length = last.frames;
     job.stash = last.stash;
     job.edges = last.edges;
     job.groups = groups;
@@ -829,6 +836,7 @@ function mountDesk() {
     separate(g);
     choice = suggestion = null;
     if (joined) {
+      captureJoin(job, groups, g);
       cache.delete(g);
       flash = g;
       stamp = performance.now();

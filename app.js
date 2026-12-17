@@ -9,17 +9,9 @@ function url(b64) {
     new Blob([Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))], { type: 'image/jpeg' }),
   );
 }
-const images = ['bay.jpg', 'cat.jpg', 'train.jpg', 'bakery.jpg'];
-const names = ['夏日海湾', '窗边午睡', '花田列车', '月光面包房', '我的照片'],
-  themes = ['去看海吧', '猫咪的一天', '远方来信', '人间烟火', '私人画册'],
-  lines = [
-    '海风吹过，帆船缓缓靠岸。',
-    '留一扇窗，给午后的阳光。',
-    '下一站，开满花的山坡。',
-    '街灯亮了，面包刚好出炉。',
-    '把这一刻，拼成一幅画。',
-  ];
 const I = {
+  movie: 'M4 4h16v16H4ZM10 8l6 4-6 4Z',
+  pen: 'M4 20l1-5L17 3l4 4L9 19ZM14 6l4 4',
   cup: 'M3 9h14v5a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 10h2a3 3 0 1 1-2 6M7 3v3m4-4v4m4-3v3',
   shelf: 'M4 4h16v16H4ZM13 4v16M16 9h1m-1 6h1',
 
@@ -82,8 +74,17 @@ function round(k, fn, title) {
 function logo() {
   return '<div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><g transform="rotate(-12 21 21)"><path fill="#39735b" stroke="none" d="M5 13Q5 9 9 9H16C14 1 26 1 24 9H31Q35 9 35 13V20C27 17 27 30 35 27V34Q35 38 31 38H24C27 30 14 30 16 38H9Q5 38 5 34V27C-2 30 -2 17 5 20Z"/><path stroke="#fff" stroke-width="2.5" d="M13 21v1m10-1v1m-8 4q3 3 6 0"/></g><path fill="#ffb52c" stroke="none" d="M35 0Q36 6 42 7Q36 8 35 14Q34 8 28 7Q34 6 35 0"/></svg>拾光拼图</div>';
 }
-function img(i) {
-  return '<img alt="' + names[i] + '" src="' + images[i] + '">';
+function img(i, lazy = false, thumb = lazy) {
+  const src = thumb && /^[a-z]+[.]jpg$/.test(images[i]) ? 'thumbs/' + images[i] : images[i];
+  return (
+    '<img ' +
+    (lazy ? 'loading="lazy" decoding="async" ' : '') +
+    'alt="' +
+    names[i] +
+    '" src="' +
+    src +
+    '">'
+  );
 }
 const photoKey = 'shiguang-photo-v1';
 let storeKey = 'shiguang-puzzle-v1',
@@ -128,6 +129,7 @@ function dialog(str) {
   modal.className = '';
   modal.innerHTML = str;
   if (!modal.open) modal.showModal();
+  clockTick();
 }
 modal.onclick = (e) => {
   if (e.target === modal) {
@@ -173,6 +175,7 @@ function topbar(t, action, right = '') {
   );
 }
 function go(where) {
+  stopVisit();
   app.inert = false;
   studio?.dispose();
   studio = null;
@@ -193,6 +196,8 @@ function go(where) {
   render();
 }
 function render() {
+  previewObserver?.disconnect();
+  previewObserver = null;
   document.body.dataset.page = screenId;
   const tabs = ['home', 'library', 'gallery', 'me'],
     focus = !tabs.includes(screenId);
@@ -227,9 +232,14 @@ function render() {
     if (free) desk = mountDesk();
     else mount();
     studio = mountStudio();
+    beginVisit();
     return;
   }
   app.innerHTML = { home, library, gallery, me, choose, result }[screenId]();
+  if (screenId === 'result' && data.collection[entryKey].note)
+    $('inscription').textContent = data.collection[entryKey].note;
+  if (screenId === 'gallery' && filter === 2) fillExcerpts();
+  if ($('resumeArt')) resumePreview(pending(Number($('resumeArt').dataset.id)));
 }
 function key(i = id, size = n) {
   return i + '-' + size + (free ? '-free' : '');
@@ -270,7 +280,7 @@ function card(i, kind = 'item', extra = '', fn = 'selectArt(' + i + ')') {
     '" onclick="' +
     fn +
     '">' +
-    img(i) +
+    img(i, kind === 'item', true) +
     '<div><h3>' +
     names[i] +
     '</h3><small>' +
@@ -297,7 +307,13 @@ function poster(a, j) {
     '<div class="home"><button class="poster" onclick="openArt(' +
     a +
     ')"><div class="cover">' +
-    img(a) +
+    (j
+      ? '<div class="snapshot"><img aria-hidden="true" alt="" src="' +
+        images[a] +
+        '"><canvas id="resumeArt" data-id="' +
+        a +
+        '" aria-label="上次保存的拼图进度"></canvas></div>'
+      : img(a)) +
     '<span class="pill">' +
     ic(j ? 'heart' : 'sun') +
     (j ? '上次拼到这里' : '今日推荐') +
@@ -313,7 +329,7 @@ function poster(a, j) {
     '</span></div></button><div><div class="titlebar"><h2>主题画册</h2><button class="link" onclick="go(\'library\')">全部图库' +
     ic('right') +
     '</button></div><div class="books">' +
-    [1, 2, 3, 0]
+    [5, 13, 16, 9]
       .filter((i) => i !== a)
       .slice(0, 3)
       .map((i) => card(i, 'book'))
@@ -343,20 +359,6 @@ function filters(arr) {
     '</div>'
   );
 }
-function library() {
-  const ids = images
-    .map((_, i) => i)
-    .filter((i) => !filter || (filter === 1 ? [0, 2] : filter === 2 ? [1, 3] : [4]).includes(i));
-  return (
-    '<div class="top"><h1>拼图图库</h1><button class="secondary" onclick="upload()">' +
-    ic('plus') +
-    '我的照片</button></div>' +
-    filters(['全部', '自然风景', '生活日常', '我的照片']) +
-    (ids.length
-      ? '<div class="shelf">' + ids.map((i) => card(i)).join('') + '</div>'
-      : empty('把照片变成拼图', '照片会居中裁成正方形，保存在本机。', '选择照片', 'upload()'))
-  );
-}
 function empty(t, txt, label, fn) {
   return (
     '<div class="empty">' +
@@ -371,48 +373,6 @@ function empty(t, txt, label, fn) {
     label +
     '</button></div>'
   );
-}
-function gallery() {
-  const all = Object.values(filter ? data.jobs : data.collection).sort((a, b) => b.ts - a.ts);
-  return (
-    '<div class="top"><h1>我的画廊</h1><small>已收藏 ' +
-    Object.keys(data.collection).length +
-    ' 件</small></div>' +
-    filters(['已完成', '拼图中']) +
-    (all.length
-      ? '<div class="shelf">' +
-        all
-          .map((j) =>
-            card(
-              j.id,
-              'item',
-              filter
-                ? count(j)
-                : (j.free ? '自由' : '轻松') +
-                    ' · ' +
-                    j.n ** 2 +
-                    ' 片 · ' +
-                    new Date(j.ts).toLocaleDateString('zh-CN'),
-              'review(' + j.id + ',' + j.n + ',' + filter + ',' + !!j.free + ')',
-            ),
-          )
-          .join('') +
-        '</div>'
-      : empty(
-          filter ? '慢慢来，随时都能继续' : '第一幅画，留给你',
-          '拼好的作品会自动收进画廊。',
-          '去选一幅画',
-          "go('library')",
-        ))
-  );
-}
-function review(i, s, inProgress, mode) {
-  free = mode;
-  id = i;
-  n = s;
-  origin = 'gallery';
-  if (inProgress) play();
-  else go('result');
 }
 function me() {
   return (
@@ -486,7 +446,7 @@ $('file').onchange = async (e) => {
     }
     if (images[4]) URL.revokeObjectURL(images[4]);
     images[4] = url(encoded);
-    if (!photoStored) transientPhoto = true;
+    transientPhoto = !photoStored;
 
     for (let obj of [data.jobs, data.collection])
       for (let k in obj) if (obj[k].id === 4) delete obj[k];
@@ -610,6 +570,7 @@ function shuffled(a) {
   return a;
 }
 function play(fresh = false) {
+  stopVisit();
   session++;
   if (desk) {
     desk.dispose();
@@ -637,6 +598,7 @@ function play(fresh = false) {
   paths = job.order.map((_, i) => new Path2D(shape(i, job.h, job.v, n)));
   job.ts = Date.now();
   if (free) job.free = true;
+  else data.jobs[key()] = job;
   save();
   go('game');
 }
@@ -678,6 +640,7 @@ function endPeek() {
   }
 }
 modal.addEventListener('close', () => {
+  noteActivity();
   peeking = false;
 });
 window.addEventListener('blur', endPeek);

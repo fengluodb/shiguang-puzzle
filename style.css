@@ -3063,3 +3063,292 @@ dialog.rooms {
   background-size: 100% 100%;
   filter: blur(5px);
 }
+
+/* 拾光收藏馆 */
+.snapshot {
+  position: relative;
+  overflow: hidden;
+  background: #e4daca;
+}
+.snapshot img {
+  visibility: hidden;
+}
+.snapshot canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-image:
+    radial-gradient(ellipse at 24% 8%, #ffffff50, transparent 70%),
+    repeating-linear-gradient(3deg, #63361306 1px, transparent 2px, transparent 5px);
+}
+.refine {
+  margin: 0 0 26px;
+  padding: 10px 12px;
+  border: 1px solid #8869411a;
+  border-radius: 20px;
+  background: var(--paper);
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pick small {
+  margin: 0 10px;
+}
+.pick button {
+  font-size: 14px;
+  min-height: 40px;
+  padding: 0 19px;
+  border-radius: 40px;
+}
+.pick [aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+}
+.pick + .pick {
+  margin-top: 5px;
+}
+.pick[data-list='mood'] [aria-pressed='true'] {
+  color: #774523;
+  background: #fae7c9;
+}
+.pick[data-list='mood'] button:not(:first-of-type):before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #edb34e;
+  display: inline-block;
+  margin-right: 6px;
+}
+.pick[data-list='mood'] button:nth-of-type(3):before {
+  background: #8bbbc0;
+}
+.pick[data-list='mood'] button:nth-of-type(4):before {
+  background: #e49370;
+}
+.pick[data-list='mood'] button:nth-of-type(5):before {
+  background: #b09fc4;
+}
+@media (max-width: 600px) {
+  .refine {
+    padding: 6px;
+    margin-bottom: 20px;
+  }
+  .pick {
+    gap: 1px;
+    flex-wrap: nowrap;
+  }
+  .pick small {
+    margin: 0 4px;
+    font-size: 12px;
+  }
+  .pick button {
+    padding: 0;
+    flex: 1;
+    font-size: clamp(12px, 3.5vw, 14px);
+    white-space: nowrap;
+    min-height: 42px;
+  }
+  .pick[data-list='mood'] button:not(:first-of-type):before {
+    width: 6px;
+    height: 6px;
+    margin-right: 3px;
+  }
+  .book h3 {
+    font-size: min(3.9vw, 15px);
+  }
+}
+.mini-frame {
+  padding: 4%;
+  background: var(--frame);
+  border-radius: 2px;
+  box-shadow:
+    0 6px 15px #412f191c,
+    0 1px 3px #52361c25;
+}
+.mini-frame img {
+  border-radius: 0;
+}
+.collected h3 {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.collected h3 svg {
+  width: 15px;
+  color: var(--pine);
+}
+.diary-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: 16px;
+}
+.diary-row,
+.page-art {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+}
+.diary-row {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: 0 3px 12px #4130190a;
+}
+.diary-row img,
+.page-art img {
+  width: 80px;
+  aspect-ratio: 1;
+  border-radius: 10px;
+}
+.diary-row div {
+  min-width: 0;
+  flex: 1;
+}
+.diary-row svg {
+  width: 16px;
+}
+.excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--sub);
+}
+.memory-links {
+  display: flex;
+  gap: 6px;
+  margin-top: 9px;
+  justify-content: center;
+}
+.memory-links button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  flex: 1;
+  font-size: 14px;
+  border-radius: 14px;
+  background: var(--mint);
+  color: var(--pine);
+}
+.memory-links svg {
+  width: 18px;
+}
+.journal {
+  width: min(94vw, 430px);
+}
+.journal .page-art {
+  margin-top: 16px;
+}
+.journal p {
+  color: var(--sub);
+  font-size: 14px;
+}
+.journal textarea {
+  width: 100%;
+  padding: 12px 15px;
+  margin: 8px 0;
+  display: block;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font: inherit;
+  font-size: 16px;
+  color: inherit;
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.journal textarea:focus {
+  outline: 2px solid var(--pine);
+}
+dialog.film {
+  width: min(94vw, max(280px, 100dvh - 156px), 720px);
+  padding: 14px;
+}
+#filmCanvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  margin: 8px auto;
+  background: radial-gradient(ellipse at 22% 10%, #fff5, #77573310), #e0c6a7;
+  border-radius: 14px;
+}
+.night #filmCanvas {
+  filter: brightness(0.82);
+}
+.film-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 8px;
+}
+#seekFilm {
+  flex: 1;
+  min-width: 40px;
+  accent-color: var(--pine);
+  height: 40px;
+  touch-action: pan-y;
+}
+@media (orientation: portrait) {
+  #framed {
+    width: min(100%, max(205px, calc(100dvh - 420px)), 640px);
+  }
+  .keepsake {
+    gap: clamp(10px, 2.4dvh, 28px);
+  }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .memory-links {
+    margin-top: 2px;
+  }
+  .memory-links button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+  dialog.film {
+    width: min(94vw, 630px);
+    display: grid;
+    grid-template-columns: min(74dvh, 48%) 1fr;
+    align-items: center;
+    gap: 6px 16px;
+  }
+  dialog.film:not([open]) {
+    display: none;
+  }
+  #filmCanvas {
+    grid-row: 1/3;
+    grid-column: 1;
+    margin: 0;
+  }
+  dialog.film .row {
+    align-self: end;
+  }
+  .film-controls {
+    align-self: start;
+  }
+}
+#inscription {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  #inscription {
+    -webkit-line-clamp: 1;
+  }
+}

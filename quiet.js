@@ -107,7 +107,7 @@ function openQuiet() {
 
 const frameNames = ['白纸', '原木', '胡桃', '墨绿'];
 function selectFrame(index) {
-  const entry = data.collection[key()];
+  const entry = data.collection[entryKey];
   if (!entry) return;
   entry.frame = index;
   $('framed').dataset.frame = index;
@@ -117,7 +117,7 @@ function selectFrame(index) {
   save();
 }
 function result() {
-  const frame = data.collection[key()]?.frame ?? 0;
+  const frame = data.collection[entryKey]?.frame ?? 0;
   return (
     topbar(
       '我的收藏',
@@ -137,7 +137,7 @@ function result() {
     n * n +
     ' 片 · 已收入画廊</div><h1>' +
     names[id] +
-    '</h1><p>' +
+    '</h1><p id="inscription">' +
     lines[id] +
     '</p>' +
     '<div class="samples" role="group" aria-label="选择相框">' +
@@ -158,6 +158,7 @@ function result() {
       )
       .join('') +
     '</div>' +
+    memoryLinks(data.collection[entryKey]) +
     '<div class="finish-actions"><button class="secondary" onclick="origin=\'gallery\';go(\'choose\')">再拼一次</button><button class="cta" onclick="go(\'gallery\')">查看画廊' +
     ic('arrow') +
     '</button></div></div></div>'
@@ -166,10 +167,11 @@ function result() {
 
 // Commit progress before animating. A gallery revisit just opens the framed image.
 function completePuzzle(from) {
+  stopVisit();
   finished = true;
   const k = key();
   delete data.jobs[k];
-  data.collection[k] = { id, n, free, ts: Date.now(), frame: data.collection[k]?.frame ?? 0 };
+  collect(k);
   save();
   sound.feedback(true);
   // Let pointerup and its synthetic click finish on the board. Replacing

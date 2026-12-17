@@ -22,7 +22,7 @@ const quietDefaults = {
   haptic: false,
   night: false,
 };
-const sceneIndex = () => (data.quiet.scene < 0 ? id % 4 : data.quiet.scene);
+const sceneIndex = () => (data.quiet.scene < 0 ? artRoom() : data.quiet.scene);
 
 const sound = (() => {
   let ctx,

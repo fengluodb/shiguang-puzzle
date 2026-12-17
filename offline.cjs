@@ -13,7 +13,7 @@ function embed(source) {
         fs.readFileSync(path.join(__dirname, name)).toString('base64') +
         "'",
     )
-    .replace(/(["'])(bay|train|cat|bakery)\.jpg\1/g, (_, quote, name) => {
+    .replace(/(["'])([a-z]+)\.jpg\1/g, (_, quote, name) => {
       const file = fs.readFileSync(path.join(__dirname, name + '.jpg'));
       return quote + 'data:image/jpeg;base64,' + file.toString('base64') + quote;
     });
@@ -29,7 +29,7 @@ const game = read('index.html')
   );
 if (
   (game.match(/data:audio\/mpeg;base64,/g) || []).length !== 5 ||
-  !game.includes('data:image/jpeg;base64,') ||
+  (game.match(/data:image\/jpeg;base64,/g) || []).length !== 16 ||
   game.includes('<script src=')
 )
   throw Error('Incomplete bundle');

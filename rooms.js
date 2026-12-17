@@ -1,4 +1,4 @@
-// The first four rooms are paired with the four built-in illustrations.
+// Default room assignments are stored in the art catalog.
 const rooms = [
   ['海边小屋', 'oak', '海浪', 'shore'],
   ['雨天书房', 'walnut', '细雨', 'study'],
@@ -9,12 +9,13 @@ const rooms = [
 function roomIndex() {
   // Keep materials explicitly chosen in earlier versions.
   if (data.room === undefined && data.finish) return -2;
-  return data.room >= 0 ? data.room : data.room === -2 ? -2 : id % 4;
+  return data.room >= 0 ? data.room : data.room === -2 ? -2 : artRoom();
 }
 function material() {
   return rooms[roomIndex()]?.[1] || data.finish || 'paper';
 }
 function applyRoom() {
+  if (job && screenId === 'game') job.finish = material();
   app.dataset.finish = material();
   app.dataset.room = rooms[roomIndex()]?.[3] || 'plain';
   app.classList.toggle('still-light', !!data.stillLight || reducedMotion.matches);
@@ -47,7 +48,7 @@ function roomControls() {
     '"><span class="auto-art">' +
     img(id) +
     '</span><b>跟随画作</b><small>' +
-    rooms[id % 4][0] +
+    rooms[artRoom()][0] +
     '</small></button></div>'
   );
 }
