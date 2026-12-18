@@ -38,6 +38,10 @@
         document.querySelector('.poster').click();
         await wait(() => desk?.ready(), 'Resume');
         check(!modal.open, 'Intro on resume');
+        check(
+          spaces.current().cat && data.spaces?.[0]?.name === '静静坐一会儿',
+          'Corner settings did not persist',
+        );
         check(job.reference?.z === 1.5, 'Reference zoom lost');
         check(data.calm.stock === 2 && data.calm.pickup, 'Paper or click settings lost');
         check(
@@ -181,6 +185,17 @@
       check(job.groups.length === 35, 'Join before undo');
       window.gameAction('undo');
       check(job.groups.length === 36, 'Mac Edit menu undo');
+      $('spacesGame').click();
+      $('petCat').click();
+      $('spaceName').value = '静静坐一会儿';
+      $('saveSpace').click();
+      $('applySpace').click();
+      check(document.querySelector('.stageProps .cat svg'), 'Cat missing');
+      $('spacesGame').click();
+      $('enjoy').click();
+      check(!!spaces.listening, 'Ambience missing');
+      $('backFromRest').click();
+      await wait(() => !spaces.listening, 'Leave rest mode');
       document.querySelector('#zoneButton').click();
       document.querySelector('[data-area="3"]').click();
       document.querySelector('#tool-bulb').click();

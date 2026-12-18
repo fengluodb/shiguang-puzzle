@@ -4,7 +4,15 @@ const tracks = new Map(),
   recent = new Map(),
   pendingClips = new Map();
 // A single low frequency timer varies the envelope of each live ambience bus.
-let driftTimer;
+let driftTimer, effectPan, lastPan;
+function position(x) {
+  if (!effectPan) return;
+  const v = Math.round(Math.min(1, Math.max(-1, 2 * x - 1)) * spaces.strength() * 30) / 30;
+  if (v !== lastPan) {
+    fade(effectPan.pan, v, 0.032);
+    lastPan = v;
+  }
+}
 function breathe() {
   clearTimeout(driftTimer);
   if (!tracks.size || !data.calm.natural || data.calm.eco || document.hidden) return;
@@ -78,15 +86,17 @@ async function bringInRecording(l, index, bus) {
   }
 }
 function sync() {
-  const audible = active && !data.mute && !document.hidden;
+  const audible = active && !(spaces.listening?.silent ?? data.mute) && !document.hidden;
   if (audible) init();
   if (!ctx) return;
   clearTimeout(suspendTimer);
   if (audible && ctx.state !== 'running') ctx.resume().catch(() => {});
-  const q = data.calm.hush
-    ? { ...data.quiet, music: 0, ambience: 0, effects: Math.min(21, data.quiet.effects) }
-    : data.quiet;
-  const levels = mixer.levels();
+  position(0.5);
+  const q =
+    !spaces.listening && data.calm.hush
+      ? { ...data.quiet, music: 0, ambience: 0, effects: Math.min(21, data.quiet.effects) }
+      : spaces.listening?.quiet || data.quiet;
+  const levels = spaces.listening?.quiet.layers || mixer.levels();
   const scale = Math.max(
     1,
     levels.reduce((sum, v) => sum + v / 100, 0),
@@ -102,15 +112,25 @@ function sync() {
         fade(track.bus.gain, 0, audible ? 0.2 : 0.075);
         if (!audible) track.source.stop();
         else setTimeout(() => track.source.stop(), 720);
-        setTimeout(() => track.bus.disconnect(), audible ? 1250 : 450);
+        setTimeout(
+          () => {
+            track.bus.disconnect();
+            track.pan?.disconnect();
+          },
+          audible ? 1250 : 450,
+        );
       }
       return;
     }
     if (!track) {
-      const bus = gain(buses.ambience, 0);
-      track = { bus, source: landscape(index, bus) };
+      const pan = ctx.createStereoPanner?.();
+      pan?.connect(buses.ambience);
+      const bus = gain(pan || buses.ambience, 0);
+      track = { pan, bus, source: landscape(index, bus) };
       tracks.set(index, track);
     }
+    if (track.pan)
+      fade(track.pan.pan, [-0.42, -0.68, 0.58, 0.62, -0.26, 0.38][index] * spaces.strength(), 0.42);
     track.level = value / 100 / scale;
     fade(track.bus.gain, track.level, 0.18);
   });

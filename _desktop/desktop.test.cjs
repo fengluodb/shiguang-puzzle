@@ -94,7 +94,13 @@ async function point(p) {
       const i = g.ids[0];
       const x = r.left + r.width / 2 + (g.x + (i % n) + 0.5 - c.x) * c.z;
       const y = r.top + r.height / 2 + (g.y + Math.floor(i / n) + 0.5 - c.y) * c.z;
-      if (x > r.left + 10 && x < r.right - 10 && y > r.top + 10 && y < r.bottom - 10)
+      if (
+        x > r.left + 10 &&
+        x < r.right - 10 &&
+        y > r.top + 10 &&
+        y < r.bottom - 10 &&
+        !document.elementFromPoint(x, y)?.closest('.physical')
+      )
         return { x, y };
     }
     throw Error('Missing visible piece');
@@ -966,6 +972,7 @@ if (process.env.LEGACY_DESKTOP)
   for (const [version, title] of [
     ['0.4', '沉浸时光'],
     ['0.5', '自在拼图桌'],
+    ['0.6', '窗边慢时光'],
   ]) {
     test('Upgrade V' + version + ' with two saves and a private portrait', async (t) => {
       let desktopDir = path.join(process.env.LEGACY_DESKTOP, version, '_desktop');
@@ -1004,7 +1011,7 @@ if (process.env.LEGACY_DESKTOP)
       desktopDir = __dirname;
       await p.reload({ waitUntil: 'domcontentloaded' });
       await p.waitForSelector('#welcome');
-      assert.match(await p.title(), /窗边慢时光/);
+      assert.match(await p.title(), /我的生活角落/);
       assert.deepEqual(
         await p.evaluate(() => [
           Object.keys(data.jobs).length,
@@ -1101,4 +1108,173 @@ test('100 pieces reuse textured tiles, stop painting at rest and pause light whe
   assert.equal(result.newPatterns, 0);
   assert.ok(result.hidden.length && result.hidden.every((x) => x === 'paused'));
   assert.equal(result.eco, 0);
+});
+
+test('Corner profiles, movable mat, navigation, ambience escape and restoration', async (t) => {
+  const p = await openDesktop(t, 1320, 850);
+  await p.click('#spacesHome');
+  await p.click('[data-space="1"]');
+  await p.click('#petCat');
+  await p.click('#padOn');
+  await p.click('#mapOn');
+  await p.fill('#spaceName', '檐下听雨');
+  await p.click('#saveSpace');
+  await shot(p, 'spaces7');
+  await p.click('[data-space="5"]');
+  await p.click('#savedSpaces button:first-child');
+  await p.click('#applySpace');
+  await start(p, true);
+  await p.waitForSelector('#deskMap');
+  assert.equal(await p.locator('.stageProps .cat').count(), 1);
+  const pieces = await p.evaluate(() => job.groups);
+  await p.click('#spacesGame');
+  await p.click('#movePad');
+  const r = await p.locator('#field').boundingBox();
+  const x = r.x + r.width / 2,
+    y = r.y + r.height / 2;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 64, y + 12, { steps: 6 });
+  await p.mouse.up();
+  const a = await p.evaluate(() => spaces.current().x);
+  assert.ok(
+    a > 0,
+    await p.evaluate(
+      ([x, y]) =>
+        JSON.stringify([
+          spaces.current(),
+          $('field').className,
+          document.elementFromPoint(x, y)?.id,
+        ]),
+      [x, y],
+    ),
+  );
+  await p.keyboard.press('g');
+  assert.equal(await p.evaluate(() => desk.view().x), a);
+  await p.click('#deskMap', { position: { x: 52, y: 36 } });
+  assert.notEqual(await p.evaluate(() => desk.view().x), a);
+  await p.keyboard.press('n');
+  await p.waitForSelector('#deskMap', { state: 'hidden' });
+  await p.evaluate(() => desk.fit());
+  await p.evaluate(() => ($('toast').hidden = true));
+  await shot(p, 'table7');
+  await p.click('#spacesGame');
+  await p.click('[data-space="2"]');
+  await p.click('#enjoy');
+  await p.waitForSelector('#lifeStill');
+  await p.evaluate(async () => {
+    const img = new Image();
+    img.src = 'garden.jpg';
+    await img.decode();
+  });
+  await p.waitForSelector('#backFromRest');
+  await shot(p, 'rest7');
+  await p.click('#enjoyAudio');
+  assert.equal(await p.evaluate(() => spaces.listening.silent), false);
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !modal.open && !spaces.listening);
+  assert.deepEqual(await p.evaluate(() => job.groups), pieces);
+  assert.equal(await p.evaluate(() => spaces.current().theme), 1);
+  assert.equal(await p.evaluate(() => data.mute), true);
+  const k = await p.evaluate(async () => {
+    const k = key();
+    go('home');
+    await desktopStorage.flushed();
+    return k;
+  });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#welcome');
+  await p.evaluate(() => go('saves'));
+  await click(p, 'resume:' + k);
+  await p.waitForFunction(() => desk?.ready());
+  assert.equal(await p.evaluate(() => spaces.current().x), a);
+  assert.deepEqual(await p.evaluate(() => job.groups), pieces);
+});
+test('Corner trays accept assemblies, exchange, undo, recolor and scatter', async (t) => {
+  const p = await openDesktop(t, 1300, 820);
+  await start(p, true);
+  await p.evaluate(() => {
+    desk.suggest(2);
+    job.boxes = ['暂存', '湖水'];
+    trays.open(1);
+    trays.open(2);
+    desk.tableTop.put([job.groups.find((g) => g.ids.length === 2)], 1);
+  });
+  assert.equal(await p.textContent('#floatBin b'), '暂存 · 2');
+  await p.locator('#binItems button').first().dragTo(p.locator('[data-bin="2"] .trayGrid'));
+  assert.equal(await p.textContent('[data-bin="2"] b'), '湖水 · 2');
+  await p.click('[data-bin="2"] .trayTools button:first-child');
+  await shot(p, 'trays7');
+  await p.click('#spacesGame');
+  await p.fill('#spaceName', '盘子');
+  await p.click('#saveSpace');
+  await p.keyboard.press('Escape');
+  await p.click('[data-bin="2"] .trayTools button:last-child');
+  assert.equal(await p.evaluate(() => job.groups.filter(inBox).length), 0);
+  await p.keyboard.press('Meta+z');
+  assert.equal(await p.textContent('[data-bin="2"] b'), '湖水 · 2');
+  await p.locator('[data-bin="2"] .trayGrid button').dragTo(p.locator('#field'));
+  assert.equal(await p.evaluate(() => job.groups.filter(inBox).length), 0);
+  await p.keyboard.press('v');
+  const pt = await point(p);
+  await p.mouse.move(pt.x, pt.y);
+  await p.keyboard.down('i');
+  await p.waitForSelector('#pieceInspect');
+  assert.equal(await p.locator('#pieceInspect canvas').evaluate((c) => c.width), 448);
+  await p.keyboard.up('i');
+  await p.keyboard.press('r');
+  await p.waitForSelector('#pieceFan');
+  await p.keyboard.press('Escape');
+  await p.mouse.down();
+  await p.waitForSelector('#pieceFan');
+  await p.mouse.up();
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('v');
+  const target = await p.locator('#floatBin').boundingBox();
+  const pt2 = await point(p);
+  await p.mouse.move(pt2.x, pt2.y);
+  await p.mouse.down();
+  await p.mouse.move(target.x + 60, target.y + 85, { steps: 8 });
+  await p.mouse.up();
+  assert.ok(await p.evaluate(() => job.groups.some((g) => inBox(g) === 1)));
+  const before = await p.evaluate(() => ({
+    key: key(),
+    stash: job.stash,
+    panels: job.trays.map((t) => t.color),
+  }));
+  await p.evaluate(() => {
+    go('home');
+    id = 2;
+    free = true;
+    n = 6;
+    play(true);
+  });
+  await p.waitForFunction(() => desk?.ready());
+  await p.click('#spacesGame');
+  await p.click('#savedSpaces button:first-child');
+  await p.click('#applySpace');
+  assert.deepEqual(await p.evaluate(() => job.trays.map((t) => t.color)), before.panels);
+  assert.equal(await p.evaluate(() => job.groups.filter(inBox).length), 0);
+  assert.deepEqual(await p.evaluate((k) => data.jobs[k].stash, before.key), before.stash);
+});
+test('Corner small window, silent audio preview, compact layout and all six themes', async (t) => {
+  const p = await openDesktop(t, 840, 600);
+  await start(p, true);
+  await p.click('#spacesGame');
+  for (let i = 0; i < 6; i++) {
+    await p.click('[data-space="' + i + '"]');
+    assert.equal(await p.locator('#propEdit svg').count(), 3);
+  }
+  await p.click('#applySpace');
+  assert.equal(await p.isVisible('.stageProps'), false);
+  await p.evaluate(() => {
+    data.mute = false;
+    sound.enter(true);
+  });
+  await p.click('#spacesGame');
+  await p.click('#enjoy');
+  await p.click('#enjoyAudio');
+  await p.click('#backFromRest');
+  await p.waitForFunction(() => !spaces.listening);
+  assert.equal(await p.evaluate(() => data.mute), false);
 });

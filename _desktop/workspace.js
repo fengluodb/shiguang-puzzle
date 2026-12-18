@@ -2,6 +2,7 @@ const workspace = (() => {
   let activeJob, ctrl, clockTimer, viewTimer, stamp, previous, elapsed, noticeTimer;
   function capture() {
     if (!activeJob || job !== activeJob || finished) return;
+    spaces.capture();
     const { light, hush } = data.calm;
     const { brightness, folded, width, reference } = data.mac;
     job.workspace = {
@@ -16,6 +17,7 @@ const workspace = (() => {
     };
   }
   function restore() {
+    spaces.restore();
     const v = job.workspace;
     if (!v) return;
     Object.assign(data, { finish: v.finish, room: v.room, stillLight: v.still });
@@ -203,10 +205,11 @@ const workspace = (() => {
     if (!k) return;
     $('sources').insertAdjacentHTML(
       'afterend',
-      `<div id="boxActions"><button id="floatBox">${ic('expand')}浮动查看</button>${k > 1 ? '<button id="renameBox">改名</button><button id="deleteBox">移除分类盒</button>' : ''}</div>`,
+      `<div id="boxActions"><button id="floatBox">${ic('expand')}${free ? '摆到桌面' : '浮动查看'}</button>${k > 1 ? '<button id="renameBox">改名</button><button id="deleteBox">移除分类盒</button>' : ''}</div>`,
     );
     $('floatBox').onclick = () => {
       modal.close();
+      if (free) return trays.open(k);
       job.bin = { k, x: innerWidth - 320, y: 100, w: 270, h: 308 };
       showBox();
       save();
@@ -257,6 +260,7 @@ const workspace = (() => {
             if (box >= k) job.stash[i] = box === k ? 1 : box - 1;
           }
           job.boxes.splice(k - 1, 1);
+          if (free) trays.removeIndex(k);
           if (job.bin?.k === k) delete job.bin;
           else if (job.bin?.k > k) job.bin.k--;
         }, '已移除分类盒');
@@ -265,6 +269,7 @@ const workspace = (() => {
     };
   }
   function showBox() {
+    if (free) return trays.mount();
     $('floatBin')?.remove();
     if (!job.bin) return;
     app.insertAdjacentHTML(
@@ -291,6 +296,7 @@ const workspace = (() => {
     updateBoxes();
   }
   function updateBoxes() {
+    if (free) return trays.refresh();
     const panel = $('floatBin');
     if (!panel) return;
     const k = job.bin?.k;
@@ -437,7 +443,8 @@ const workspace = (() => {
     elapsed = 0;
     clockTimer = setInterval(tick, 15000);
     app.classList.toggle('hushed', !!data.calm.hush);
-    if (job.bin) showBox();
+    spaces.mount();
+    if (free || job.bin) showBox();
     windowLight.pin($('reference'));
     if (!free && job.bin) art.addEventListener('load', updateBoxes, options);
     if (
@@ -462,6 +469,7 @@ const workspace = (() => {
     window.addEventListener(
       'resize',
       () => {
+        if (free) trays.resize();
         for (const id of ['floatBin', 'pinnedLens']) $(id)?.reposition?.();
       },
       options,
@@ -500,6 +508,7 @@ const workspace = (() => {
     capture();
   }
   function dispose() {
+    spaces.dispose();
     activeJob = null;
     previous = null;
     ctrl?.abort();

@@ -52,7 +52,7 @@
 #batchBar,
 #teaNote,
 #pinnedLens,
-#floatBin {
+:is(#floatBin, .physical) {
   background: var(--paper);
   color: var(--pine);
   border: 1px solid var(--line);
@@ -93,7 +93,7 @@
 #boxActions button:hover,
 .chapters button:hover,
 .boxGrip button:hover,
-#binItems button:hover {
+:is(#binItems, .trayGrid) button:hover {
   background: var(--mint);
 }
 #boxActions,
@@ -111,7 +111,7 @@
 #boxActions svg,
 #batchBar svg,
 .boxGrip svg,
-#floatBin .corner svg {
+:is(#floatBin, .physical) .corner svg {
   width: 17px;
   height: 17px;
 }
@@ -128,18 +128,18 @@
   padding: 14px 21px;
 }
 #pinnedLens,
-#floatBin {
+:is(#floatBin, .physical) {
   position: fixed;
   padding: 6px;
   touch-action: none;
 }
-#app.pure :is(#floatBin, #pinnedLens, #reference.restingRef) {
+#app.pure :is(:is(#floatBin, .physical), #pinnedLens, #reference.restingRef) {
   display: none;
 }
-#floatBin.short {
+:is(#floatBin, .physical).short {
   height: 53px !important;
 }
-#floatBin.short :is(#binItems, .corner) {
+:is(#floatBin, .physical).short :is(:is(#binItems, .trayGrid), .corner) {
   display: none;
 }
 .boxGrip {
@@ -161,7 +161,7 @@
 .boxGrip button {
   padding: 6px;
 }
-#binItems {
+:is(#binItems, .trayGrid) {
   height: calc(100% - 50px);
   overflow: auto;
   display: grid;
@@ -172,13 +172,13 @@
   background: var(--bg);
   border-radius: 12px;
 }
-#binItems:only-child {
+:is(#binItems, .trayGrid):only-child {
   display: block;
 }
-#binItems button {
+:is(#binItems, .trayGrid) button {
   border-radius: 8px;
 }
-#binItems canvas,
+:is(#binItems, .trayGrid) canvas,
 #pinnedLens canvas {
   display: block;
   width: 100%;
@@ -189,7 +189,7 @@
 #pinnedLens canvas {
   background: var(--bg);
 }
-#floatBin .corner {
+:is(#floatBin, .physical) .corner {
   position: absolute;
   bottom: 0;
   right: 0;

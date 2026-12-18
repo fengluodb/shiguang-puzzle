@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build authentic V0.4 / V0.5 save producers without touching either checkout.
+# Build authentic V0.4 / V0.5 / V0.6 save producers without touching either checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export LEGACY_DESKTOP
@@ -13,4 +13,5 @@ function stage_version() {
 }
 stage_version 0.4 dfd339b53d82ff3b4f83e07356d70aced196464e
 stage_version 0.5 044cdf4c9edc45b19f5fc7b3a1b8e32394dbda6a
+stage_version 0.6 54ac7f996a1e14997e6b01582c9d18e450ae9249
 node --test --test-name-pattern="Upgrade V" desktop.test.cjs

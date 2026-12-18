@@ -211,6 +211,12 @@ function createBench() {
       preview = null;
       touchDesk.avoid(null);
       setReceiving(null);
+      const k = trays.at(e);
+      if (k) {
+        tableTop.put([...selected], k);
+        clear();
+        return;
+      }
       if (overShelf(e) || overBin(e)) return putAway(overShelf(e) ? 1 : 0);
       remember(snapshot());
       for (const item of selected) {
@@ -263,11 +269,7 @@ function createBench() {
     }, 2300);
   }
   function floor() {
-    if (!job.underlay || job.zone) return;
-    ctx.save();
-    ctx.globalAlpha = job.underlay;
-    ctx.drawImage(photo, -size / 2, -rows / 2, size, rows);
-    ctx.restore();
+    tableTop.floor();
   }
   return {
     clear,

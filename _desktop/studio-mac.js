@@ -305,20 +305,7 @@ const macStudio = (() => {
       sync();
     },
     preset: (i) => {
-      const [, finish, scene, night, brightness] = scenes[i];
-      data.room = -2;
-      data.finish = finish;
-      const [layers, instrument, music] = [
-        [[0, 0, 60, 0, 0, 0], 0, 16],
-        [[0, 84, 10, 0, 0, 0], 0, 9],
-        [[0, 0, 88, 0, 0, 0], 1, 12],
-        [[0, 0, 0, 0, 0, 10], 0, 9],
-        [[0, 0, 0, 72, 0, 22], 2, 0],
-        [[85, 0, 6, 0, 0, 0], 2, 7],
-      ][i];
-      Object.assign(data.quiet, { scene, night, layers, instrument, music });
-      data.calm.light = [0, 1, 2, 4, 3, 6][i];
-      data.mac.brightness = brightness;
+      spaces.theme(i, data);
       sync();
     },
     savePreset: () =>
@@ -351,5 +338,21 @@ const macStudio = (() => {
     },
     donePrefs: () => modal.close(),
   });
-  return { prepare, mount, settings, result };
+  function theme(i, state) {
+    const [, finish, scene, night, brightness] = scenes[i];
+    state.room = -2;
+    state.finish = finish;
+    const [layers, instrument, music] = [
+      [[0, 0, 60, 0, 0, 0], 0, 16],
+      [[0, 84, 10, 0, 0, 0], 0, 9],
+      [[0, 0, 88, 0, 0, 0], 1, 12],
+      [[0, 0, 0, 0, 0, 10], 0, 9],
+      [[0, 0, 0, 72, 0, 22], 2, 0],
+      [[85, 0, 6, 0, 0, 0], 2, 7],
+    ][i];
+    Object.assign(state.quiet, { scene, night, layers, instrument, music });
+    state.calm.light = [0, 1, 2, 4, 3, 6][i];
+    state.mac.brightness = brightness;
+  }
+  return { prepare, mount, settings, result, theme };
 })();

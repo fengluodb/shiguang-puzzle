@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../dist"
 version=$(plutil -extract CFBundleShortVersionString raw ../Info.plist)
 dmg="Shiguang-Puzzle-$version-macOS-$(uname -m).dmg"
+test "$(stat -f %z "$dmg")" -lt 50000000
 shasum -a 256 -c "$dmg.sha256"
 mount=$(mktemp -d /private/tmp/shiguang-check.XXXXXXXX)
 hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount" "$dmg"

@@ -8,8 +8,9 @@ function createTouchDesk() {
     filter = null,
     floating = [],
     hideWindows = false;
-  const windows = () => app.querySelectorAll('#reference,#floatBin,#pinnedLens');
+  const windows = () => app.querySelectorAll('#reference,#pinnedLens');
   function avoid(e) {
+    spaces.fade(e);
     if (!e) {
       for (const [el] of floating) el.classList.remove('passThrough');
       floating = [];
@@ -84,7 +85,7 @@ function createTouchDesk() {
       !finished &&
       !e.target.closest('textarea,input,select')
     ) {
-      if (!windows().length) return;
+      if (!windows().length && !job.trays?.length && !spaces.current().map) return;
       hideWindows = !hideWindows;
       app.classList.toggle('noFloats', hideWindows);
       update(hideWindows ? '浮窗已隐藏 · 再按 V 恢复' : '已恢复浮窗');

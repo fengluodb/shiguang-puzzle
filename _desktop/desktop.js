@@ -45,7 +45,12 @@ const desktopUI = (() => {
       '，' +
       ($('resumeArt') ? '接着拼上次的风景吧。' : '今天想拼哪一幅？') +
       '</span>';
+    welcome.insertAdjacentHTML(
+      'beforeend',
+      '<button id="spacesHome">' + ic('home') + '我的空间</button>',
+    );
     app.prepend(welcome);
+    $('spacesHome').onclick = spaces.open;
   }
   function sync() {
     if (!$('rightDock')) return;
@@ -177,7 +182,7 @@ const desktopUI = (() => {
         head('鼠标与快捷键') +
           '<div id="keyList"><p>左键拖动碎片，右键打开碎片菜单。滚动鼠标滚轮，围绕指针缩放。</p><p>' +
           (free
-            ? 'V 隐藏或恢复浮窗。点击轻放模式下按 Esc 放回原位。拖动空白处或按住中键平移。双击碎片居中查看，双击空白回到全览。按 ⌘Z 撤回。'
+            ? 'G 定位拼图垫，N 开关小地图。长按碎片或按 R 翻找，按住 I 查看细节。V 隐藏或恢复浮窗。点击轻放模式下按 Esc 放回原位。拖动空白处或按住中键平移。双击碎片居中查看，双击空白回到全览。按 ⌘Z 撤回。'
             : '放大后按住中键平移，点「复位」查看全图。') +
           '</p><p>按住空格查看原图，Tab 收放参考栏，H 查看提示，F 切换沉浸，Shift + F 切换纯净模式。底部停留呼出工具，右侧停留打开侧栏，Esc 退出。</p><p>B 打开托盘，M 静音，P 休息。自由模式按住 Option 查看细节，0 回到全览。</p></div>',
       );
@@ -185,6 +190,11 @@ const desktopUI = (() => {
       'afterend',
       '<button id="foldDock" aria-controls="rightDock">' + ic('right') + '</button>',
     );
+    $('foldDock').insertAdjacentHTML(
+      'beforebegin',
+      '<button id="spacesGame" title="我的空间" aria-label="我的空间">' + ic('home') + '</button>',
+    );
+    $('spacesGame').onclick = spaces.open;
     $('foldDock').onclick = () => (free ? desk.toggleShelf() : toggle());
     if (free) {
       app.append(dock);

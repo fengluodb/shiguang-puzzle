@@ -71,6 +71,7 @@ const calm = (() => {
     node.classList.toggle('static', !motion() || !!data.stillLight);
     node.classList.toggle('asleep', document.hidden || app.classList.contains('onBreak'));
     windowLight.render(node);
+    spaces.motion();
     workspace.transition();
     if (pick === -4 && !document.hidden && !app.classList.contains('onBreak'))
       clock = setTimeout(() => {
