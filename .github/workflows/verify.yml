@@ -17,7 +17,11 @@ concurrency:
 
 jobs:
   browser:
-    name: Web and desktop interactions
+    name: ${{ matrix.suite }} browser checks
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [web, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,21 +31,25 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
-      - name: Install Chromium and Chinese fonts
+      - name: Prepare Chrome and Chinese fonts
         run: |
           npm install --prefix "$RUNNER_TEMP/ui" --no-save playwright@1.62.1
-          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium
+          google-chrome --version
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
           sudo apt-get install -y fonts-noto-cjk
           echo "NODE_PATH=$RUNNER_TEMP/ui/node_modules" >> "$GITHUB_ENV"
       - name: Check the shared game and standalone web bundle
+        if: matrix.suite == 'web'
         run: |
           node -e "require('playwright')"
-          node --test --test-concurrency=1 *.test.cjs
+          node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr *.test.cjs
           node offline.cjs "$RUNNER_TEMP/offline.html"
       - name: Exercise the staged desktop game
+        if: matrix.suite == 'desktop'
         run: |
           node _desktop/scripts/prepare.cjs
-          node --test _desktop/desktop.test.cjs
+          node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr _desktop/desktop.test.cjs
           git diff --exit-code
 
   mac:
