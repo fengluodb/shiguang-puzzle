@@ -81,8 +81,8 @@ function createTabletop() {
     );
   }
   function center() {
-    if (!ready || action || job.zone) return;
-    const p = bounds() || { x: 0, y: 0, w: size, h: rows };
+    if (!ready || action || job.zone || !spaces.current().pad) return;
+    const p = bounds();
     overview = false;
     previousView = null;
     cam = { x: p.x, y: p.y, z: Math.min(width / (p.w + 1), height / (p.h + 1)) };

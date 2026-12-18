@@ -1278,3 +1278,105 @@ test('Corner small window, silent audio preview, compact layout and all six them
   await p.waitForFunction(() => !spaces.listening);
   assert.equal(await p.evaluate(() => data.mute), false);
 });
+
+test('Mat is opt-in only, independent of themes, navigation and other games', async (t) => {
+  const p = await openDesktop(t);
+  async function off() {
+    assert.equal(await p.getAttribute('#padOn', 'aria-pressed'), 'false');
+    assert.equal(await p.isVisible('#previewPad'), false);
+    assert.equal(
+      await p.locator('#swatches,#padSize,#padReset,#movePad,#centerPad,#lockPad').count(),
+      0,
+    );
+  }
+  await p.click('#spacesHome');
+  await off();
+  await p.click('[data-space="1"]');
+  await p.click('#mapOn');
+  await off();
+  await p.click('#applySpace');
+  await start(p, true);
+  assert.equal(await p.evaluate(() => desk.tableTop.bounds()), null);
+  await p.click('#spacesGame');
+  await off();
+  await shot(p, 'matOff71');
+  await p.click('#padOn');
+  await p.click('#swatches button:nth-child(3)');
+  await p.click('#applySpace');
+  assert.ok(await p.evaluate(() => desk.tableTop.bounds()));
+  const original = await p.evaluate(() => [job.groups, desk.view()]);
+  await p.click('#spacesGame');
+  await p.click('#movePad');
+  await p.click('#spacesGame');
+  await p.click('#padOn');
+  await off();
+  await p.click('#applySpace');
+  await p.keyboard.press('g');
+  assert.deepEqual(await p.evaluate(() => [job.groups, desk.view()]), original);
+  assert.deepEqual(
+    await p.evaluate(() => [
+      desk.tableTop.bounds(),
+      spaces.current().shade,
+      spaces.current().map,
+      $('field').classList.contains('movingMat'),
+    ]),
+    [null, 2, true, false],
+  );
+  await p.click('#spacesGame');
+  await p.click('#padOn');
+  await p.click('#applySpace');
+  await p.evaluate(() => {
+    go('home');
+    id = 2;
+    free = true;
+    play(true);
+  });
+  await p.waitForFunction(() => desk?.ready());
+  assert.equal(await p.evaluate(() => desk.tableTop.bounds()), null);
+});
+test('Mat upgrade clears inherited flags once, keeping customizations and puzzle positions', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await p.click('#spacesGame');
+  await p.click('#padOn');
+  await p.click('#swatches button:nth-child(4)');
+  await p.click('#saveSpace');
+  await p.click('#applySpace');
+  const before = await p.evaluate(async () => {
+    const k = key();
+    go('home');
+    data.newSpace = structuredClone(data.spaces[0].state);
+    delete data.padOptInVersion;
+    save();
+    await desktopStorage.flushed();
+    return { k, groups: data.jobs[k].groups };
+  });
+  async function resume() {
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#welcome');
+    await p.evaluate(() => go('saves'));
+    await click(p, 'resume:' + before.k);
+    await p.waitForFunction(() => desk?.ready());
+  }
+  await resume();
+  assert.deepEqual(
+    await p.evaluate(() => [
+      spaces.current().pad,
+      spaces.current().shade,
+      data.spaces[0].state.corner.pad,
+      data.newSpace.corner.pad,
+      desk.tableTop.bounds(),
+    ]),
+    [false, 3, false, false, null],
+  );
+  assert.deepEqual(await p.evaluate(() => job.groups), before.groups);
+  await p.click('#spacesGame');
+  await p.click('#padOn');
+  await p.click('#applySpace');
+  await p.evaluate(async () => {
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await resume();
+  assert.equal(await p.evaluate(() => spaces.current().pad), true);
+});

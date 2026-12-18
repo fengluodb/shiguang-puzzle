@@ -29,6 +29,20 @@ const spaces = (() => {
     lock: false,
     stereo: 45,
   });
+  function init() {
+    // 0.7.0 also enabled the mat when changing a swatch, margin or position.
+    // Keep those choices, but require an explicit opt-in once after upgrading.
+    if (data.padOptInVersion) return;
+    for (const entry of [
+      data,
+      data.newSpace,
+      ...Object.values(data.jobs),
+      ...(data.spaces || []).map((s) => s.state),
+    ]) {
+      if (entry?.corner) entry.corner.pad = false;
+    }
+    data.padOptInVersion = 1;
+  }
   const current = () => (data.corner ??= defaults());
   let listening, stage, rects;
   const strength = () => (listening?.corner || current()).stereo / 100;
@@ -90,7 +104,7 @@ const spaces = (() => {
       room: data.room,
       finish: data.finish,
       stillLight: data.stillLight,
-      corner: current(),
+      corner: screenId === 'game' ? current() : { ...current(), pad: false },
       trays,
       underlay: active ? job.underlay || 0 : data.newSpace?.underlay || 0,
     });
@@ -116,6 +130,7 @@ const spaces = (() => {
       document.body.classList.toggle('night', quiet.night);
       app.classList.toggle('hushed', !!prefs.hush);
       if (free) {
+        desk?.tableTop.arm(false);
         layout(panels);
         job.underlay = underlay;
         trays.mount();
@@ -338,41 +353,48 @@ const spaces = (() => {
         $('panAmount').textContent = c.stereo ? c.stereo + '%' : '关闭';
       };
       $('direction').oninput();
-      $('matOptions').innerHTML =
-        `<div>${btn('padOn', '拼图垫', c.pad)}${btn('lockPad', c.lock ? '位置已锁定' : '锁定位置', c.lock)}</div>
- <div id="swatches">${shades.map(([t, col], i) => `<button title="${t}" aria-label="${t}" aria-pressed="${c.shade === i}" style="--tint:${col}"></button>`).join('')}</div>
+      $('matOptions').innerHTML = `<div>
+ ${btn('padOn', c.pad ? '拼图垫 · 已开启' : '拼图垫 · 已关闭', c.pad)}
+ ${c.pad ? btn('lockPad', c.lock ? '位置已锁定' : '锁定位置', c.lock) : ''}</div>
+ ${
+   c.pad
+     ? ` <div id="swatches">${shades.map(([t, col], i) => `<button title="${t}" aria-label="${t}" aria-pressed="${c.shade === i}" style="--tint:${col}"></button>`).join('')}</div>
  <label>边距<input id="padSize" type="range" min="100" max="150" step="2" value="${Math.round(c.scale * 100)}"></label>
- <label>底图<input id="floorLevel" type="range" min="0" max="40" step="5" value="${draft.underlay * 100}"></label>
- <div>${btn('mapOn', '小地图 · N', c.map)}<button id="padReset">垫子归中</button></div>
- ${game && free && !job.zone ? '<div><button id="movePad">移动垫子</button><button id="centerPad">定位 · G</button></div>' : ''}
+`
+     : ''
+ }
+ <label>原图底板<input id="floorLevel" type="range" min="0" max="40" step="5" value="${draft.underlay * 100}"></label>
+ <div>${btn('mapOn', '小地图 · N', c.map)}${c.pad ? '<button id="padReset">垫子归中</button>' : ''}</div>
+ ${c.pad && game && free && !job.zone ? '<div><button id="movePad">移动垫子</button><button id="centerPad">定位 · G</button></div>' : ''}
  <small>${!full || (game && job.zone) ? '拼图垫与收纳盘用于自由拼图整桌。' : '长按碎片或按 R 翻找，按住 I 细看。在「分类」中选一个盒子，点「摆到桌面」即可打开收纳盘。'}</small>`;
-      for (const [id, key] of [
-        ['padOn', 'pad'],
-        ['lockPad', 'lock'],
-        ['mapOn', 'map'],
-      ])
+      function toggle(id, key) {
         $(id).onclick = () => {
           c[key] = !c[key];
           render();
+          $(id).focus({ preventScroll: true });
         };
+      }
+      toggle('padOn', 'pad');
+      toggle('mapOn', 'map');
+      $('floorLevel').oninput = (e) => (draft.underlay = +e.target.value / 100);
+      motion();
+      if (!c.pad) return;
+      toggle('lockPad', 'lock');
       $('swatches')
         .querySelectorAll('button')
         .forEach(
           (b, i) =>
             (b.onclick = () => {
               c.shade = i;
-              c.pad = true;
+
               render();
             }),
         );
       $('padSize').oninput = (e) => {
         c.scale = +e.target.value / 100;
-        c.pad = true;
-        pad.hidden = false;
+
         pad.style.width = c.scale * 27 + '%';
-        $('padOn').setAttribute('aria-pressed', 'true');
       };
-      $('floorLevel').oninput = (e) => (draft.underlay = +e.target.value / 100);
       $('padReset').disabled = c.lock;
       $('padReset').onclick = () => {
         c.x = c.y = 0;
@@ -381,7 +403,6 @@ const spaces = (() => {
       if ($('movePad')) {
         $('movePad').disabled = c.lock;
         $('movePad').onclick = () => {
-          c.pad = true;
           commit();
           desk.tableTop.arm();
         };
@@ -390,7 +411,6 @@ const spaces = (() => {
           desk.tableTop.center();
         };
       }
-      motion();
     }
     function bank() {
       const list = $('savedSpaces');
@@ -447,6 +467,7 @@ const spaces = (() => {
     bank();
   }
   return {
+    init,
     open,
     restore,
     capture,

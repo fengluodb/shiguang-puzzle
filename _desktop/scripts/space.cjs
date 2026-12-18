@@ -7,6 +7,7 @@ module.exports = (name, source) => {
     source = source.replace(a, () => b);
   };
   const after = (a, b) => patch(a, a + '\n' + b);
+  if (name === 'app.js') after('album.init(); calm.init();', 'spaces.init();');
   if (name === 'desk.js') {
     const start = 'const bench=createBench(), touchDesk=createTouchDesk();';
     patch(

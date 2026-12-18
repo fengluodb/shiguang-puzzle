@@ -1,6 +1,6 @@
 [package]
 name = "shiguang-puzzle"
-version = "0.7.0"
+version = "0.7.1"
 description = "拾光拼图 · 我的生活角落"
 edition = "2021"
 publish = false
