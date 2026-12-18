@@ -13,15 +13,44 @@ module.exports = (name, source) => {
     patch(
       observer,
       fs.readFileSync(path.join(__dirname, 'bench.js'), 'utf8') +
-        '\n const bench=createBench();\n' +
+        fs.readFileSync(path.join(__dirname, 'touch.js'), 'utf8') +
+        '\n const bench=createBench(), touchDesk=createTouchDesk();\n' +
         observer,
     );
     patch(
       'busy: () => !!touches.size || !!pressed,',
-      'bench,busy: () => !!touches.size || !!pressed || bench.busy(),',
+      'bench,spread:touchDesk.spread,busy: () => touchDesk.busy() || !!touches.size || !!pressed || bench.busy(),',
     );
-    after('function dispose() {', 'bench.dispose();');
+    after('function dispose() {', 'touchDesk.dispose();bench.dispose();');
     after('    ready = true;', 'bench.spotlight();');
+    after('function cancel() {', 'touchDesk.reset();');
+    patch('function move(p) {', 'function move(p, force=false) {');
+    patch(
+      'if (!action.moving && Math.hypot(dx, dy)',
+      'if (!force && !action.moving && Math.hypot(dx, dy)',
+    );
+    after('action.overBin = setReceiving(e);', 'touchDesk.avoid(e);');
+    after('radius = reach();', 'if(touchDesk.pickup(a))return;touchDesk.reset();');
+    patch('zoomAround(point(e), cam.z * Math.exp(-e.deltaY * 0.0025));', 'touchDesk.wheel(e);');
+    after(
+      'const { tile, px } = raster(g);\n      ctx.save();',
+      'if(g!==held&&touchDesk.dim(g))ctx.globalAlpha=.19;',
+    );
+    patch(
+      'brush.shadowOffsetY = px * 0.045;',
+      'brush.shadowOffsetY=px*.046;brush.shadowOffsetX=px*.023*windowLight.direction();',
+    );
+    patch("brush.fillStyle = '#ac8966';", 'brush.fillStyle=windowLight.stock().side;');
+    patch('brush.translate(0, 0.028);', 'brush.translate(0,windowLight.stock().depth);');
+    after('brush.drawImage(photo, 0, 0, size, rows);', 'windowLight.grain(brush,box,px);');
+    patch(
+      'ctx.shadowOffsetX = (1 + 3 * lift) * dpr;',
+      'ctx.shadowOffsetX=windowLight.direction()*(1+4*lift)*dpr;',
+    );
+    patch(
+      'if (item.tile) return item;',
+      'const style=windowLight.tileStyle(); if(item.tile&&item.style===style)return item;item.style=style;',
+    );
     patch(
       "if (e.pointerType === 'mouse' && ready) field.style.cursor = hit(point(e)) ? 'grab' : 'move';",
       `if(e.pointerType==='mouse'&&ready){
@@ -39,10 +68,10 @@ module.exports = (name, source) => {
       'bench.floor();const age = Math.max(0, now - stamp);',
     );
     patch(
-      'if (!ready || finished || action) return;\n    zoomAround(point(e)',
-      'if (!ready || finished || action || bench.busy()) return;\n    zoomAround(point(e)',
+      'if (!ready || finished || action) return;\n    touchDesk.wheel(e)',
+      'if (!ready || finished || action || bench.busy()) return;\n    touchDesk.wheel(e)',
     );
-    after('function update(msg) {', 'workspace.updateBoxes();');
+    after('function update(msg) {', 'touchDesk.count();workspace.updateBoxes();');
     patch(
       'const last = history.pop();',
       'bench.clear();const last = history.pop();const restoreBin=(job.boxes?.length||0)!==(last.boxes?.length||0);job.boxes=last.boxes;job.lastJoin=last.lastJoin;job.underlay=last.underlay;job.arrangement=last.arrangement;',
@@ -176,7 +205,29 @@ module.exports = (name, source) => {
     after('calm.dispose();', 'workspace.dispose();');
     after('beginVisit();calm.mount();', 'workspace.mount();');
   }
-  if (name === 'guided.js') after('job.done.push(i);', 'job.lastJoin=i;');
+  if (name === 'guided.js') {
+    after('job.done.push(i);', 'job.lastJoin=i;');
+    after(
+      'ctx.clip(paths[i]);\n  ctx.drawImage(art, 0, 0, 1000, 1000*album.rows()/n);',
+      'windowLight.grain(ctx,{l:(i%n-.25)*u,t:(Math.floor(i/n)-.25)*u,w:1.5*u,h:1.5*u},320/(1.4*u));',
+    );
+  }
+  if (name === 'quiet.js') {
+    patch("['白纸', '原木', '胡桃', '墨绿']", "['奶油白','原木','胡桃木','墨绿','简黑','无框']");
+    patch(
+      'setTimeout(() => {\n    if (session === sid',
+      "app.classList.add('finishing');setTimeout(() => {\n    if (session === sid",
+    );
+    patch('duration: 1050,', 'duration: 1350,');
+    patch('delay: 420,', 'delay: 620,');
+    patch('duration: 1000,', 'duration: 1450,');
+  }
+  if (name === 'weather.js') {
+    after('frame.focus({ preventScroll: true });', 'windowLight.seams();');
+    after("app.classList.remove('admiring');", 'windowLight.seams();');
+  }
+  if (name === 'memories.js')
+    after('elapsed: Math.round(job.elapsed),', 'lightName:windowLight.caption(),');
   if (name === 'sound.js') {
     patch(
       'function feedback(win = false, tactile = true)',
@@ -185,6 +236,14 @@ module.exports = (name, source) => {
     patch(
       'base = 390 + Math.random() * 40;',
       'base = 390 + Math.random()*40-Math.min(102,Math.log2(count)*19);',
+    );
+    patch(
+      'if (tactile && data.quiet.haptic',
+      'if(!data.calm.joinAudio)return; if (tactile && data.quiet.haptic',
+    );
+    patch(
+      'rustle(l, t, 2100, 0.055, 0.55);',
+      'const wood=data.calm.stock===2;rustle(l,t,wood?1320:2030,.05,.38);if(count>=4||wood)note(l,t+.004,wood?175:215,115,count>=10?.20:.13,count>=10?.135:.08,.005);',
     );
     patch('next += 6;', 'next += 6 + (data.calm.natural && bar%4===0 ? 1+Math.random()*3 : 0);');
   }

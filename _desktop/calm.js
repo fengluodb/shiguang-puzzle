@@ -13,9 +13,16 @@ const calm = (() => {
   const immersed = () => app.classList.contains('immersed');
   const busy = () => finished || drag || desk?.busy() || modal.open || !!$('pieceMenu');
   const motion = () => !data.calm.eco && !data.calm.hush && !reducedMotion.matches;
-  const lights = ['晨光窗格', '雨窗微光', '林间午后', '炉火黄昏', '深夜台灯', '雪夜'];
+  const lights = ['晨光窗格', '雨窗微光', '林间午后', '炉火黄昏', '深夜台灯', '雪夜', '海边黄昏'];
   function init() {
     data.calm = {
+      stock: 0,
+      pickup: false,
+      joinAudio: true,
+      moveAudio: true,
+      pan: false,
+      zoomRate: 1,
+      quality: 'medium',
       lensScale: 2,
       breakEvery: 0,
       hush: false,
@@ -50,18 +57,26 @@ const calm = (() => {
     const now = new Date();
     const materialMood = { paper: 0, oak: 0, walnut: 1, felt: 2, linen: 3, night: 4 };
     const index =
-      pick === -2
-        ? byHour(now.getHours())
-        : pick === -1
-          ? roomIndex() < 0
-            ? materialMood[material()]
-            : roomIndex()
-          : pick;
+      pick === -4
+        ? windowLight.phase(job.elapsed || 0).index
+        : pick === -2
+          ? byHour(now.getHours())
+          : pick === -1
+            ? roomIndex() < 0
+              ? materialMood[material()]
+              : roomIndex()
+            : pick;
     node.dataset.light = index;
     node.hidden = pick === -3;
     node.classList.toggle('static', !motion() || !!data.stillLight);
     node.classList.toggle('asleep', document.hidden || app.classList.contains('onBreak'));
+    windowLight.render(node);
     workspace.transition();
+    if (pick === -4 && !document.hidden && !app.classList.contains('onBreak'))
+      clock = setTimeout(() => {
+        clockTick();
+        light();
+      }, 15000);
     if (pick === -2 && !document.hidden)
       clock = setTimeout(light, 3600000 - (now.getMinutes() * 60 + now.getSeconds()) * 1000);
   }
@@ -70,7 +85,27 @@ const calm = (() => {
       `<label><input type="checkbox" data-calm="${k}" ${checked ? 'checked' : ''}>${t}</label>`;
     const select = (k, t, entries) =>
       `<label>${t}<select data-calm="${k}">${entries.map(([value, title]) => `<option value="${value}" ${data.calm[k] === value ? 'selected' : ''}>${title}</option>`).join('')}</select></label>`;
-    return `<div class="calmOptions">${select('light', '自然光影', [[-1, '跟随场景'], [-2, '当地时间'], ...lights.map((v, i) => [i, v]), [-3, '关闭']])}
+    return `<div class="calmOptions">${select('light', '自然光影', [[-1, '跟随场景'], [-2, '当地时间'], [-4, '慢时光 · 45 分钟'], ...lights.map((v, i) => [i, v]), [-3, '关闭']])}
+  ${select('quality', '动态效果', [
+    ['low', '低'],
+    ['medium', '中'],
+    ['high', '高'],
+  ])}
+  ${select('stock', '碎片材质', [
+    [0, '经典纸板'],
+    [1, '水彩棉纸'],
+    [2, '木质拼图'],
+    [3, '简洁'],
+  ])}
+  ${select('zoomRate', '缩放速度', [
+    [0.6, '慢'],
+    [1, '标准'],
+    [1.6, '快'],
+  ])}
+  ${toggle('pickup', '点击轻放', data.calm.pickup)}
+  ${toggle('pan', '双指滚动平移', data.calm.pan)}
+  ${toggle('joinAudio', '拼合音效', data.calm.joinAudio)}
+  ${toggle('moveAudio', '拿放音效', data.calm.moveAudio)}
   ${select('loupe', '放大镜', [
     ['option', '按住 Option'],
     ['hover', '悬停 0.4 秒'],
@@ -91,7 +126,7 @@ const calm = (() => {
   ${toggle('resumeGlow', '续拼亮起上次位置', data.calm.resumeGlow)}
   ${toggle('dynamic', '动态光影', !data.stillLight)}${toggle('eco', '节能模式', data.calm.eco)}
   ${toggle('intro', '开局赏画', data.calm.intro)}${toggle('keepSound', '休息时保留声音', data.calm.keepSound)}</div>
-  <small>节能或系统减少动态效果时，光影保持静止并跳过开场。</small>`;
+  <small>慢时光随本局拼图时间从午后过渡到夜晚。节能时光影静止。</small>`;
   }
   function bindOptions() {
     modal.querySelectorAll('[data-calm]').forEach(
@@ -103,10 +138,14 @@ const calm = (() => {
             data.calm[k] =
               el.type === 'checkbox'
                 ? el.checked
-                : ['light', 'breakEvery', 'lensScale'].includes(k)
+                : ['stock', 'zoomRate', 'light', 'breakEvery', 'lensScale'].includes(k)
                   ? Number(el.value)
                   : el.value;
-          if (k === 'hush' || k === 'natural') workspace.hush();
+          if (screenId === 'game' && (k === 'stock' || k === 'light')) {
+            if (free) desk?.restyle();
+            else if (k === 'stock' && art?.naturalWidth) pieces();
+          }
+          if (k === 'hush' || k === 'natural' || k === 'eco') workspace.hush();
           else {
             light();
             save();

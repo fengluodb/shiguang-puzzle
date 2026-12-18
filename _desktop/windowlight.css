@@ -1,0 +1,377 @@
+/* Lighting stays below the canvas. Only compositor properties change over time. */
+#sunlight[data-light='6'] i {
+  background:
+    linear-gradient(162deg, #fff2c2b0 0%, #f3ac5b55 23%, transparent 51%, #6d819960),
+    radial-gradient(ellipse at 96% 25%, #ffca7abb, transparent 60%);
+  animation-duration: 32s;
+}
+#sunlight[data-light='6'] b {
+  inset: -7%;
+  background: repeating-radial-gradient(
+    ellipse 120% 11% at 56% 20%,
+    transparent 6%,
+    #fff2bd77 10%,
+    transparent 16% 32%
+  );
+  mask-image: linear-gradient(120deg, transparent 42%, #111);
+  animation: ripples 15s steps(110) alternate infinite;
+}
+@keyframes ripples {
+  to {
+    transform: translate(4%, 3%) scaleY(1.16);
+    opacity: 0.24;
+  }
+}
+#sunlight[data-light='1'] b {
+  opacity: var(--rain, 0.76);
+  transition: opacity 7s;
+}
+#sunlight.flow:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    120deg,
+    rgb(255 174 76 / var(--dusk)),
+    rgb(30 26 61 / var(--evening))
+  );
+}
+#sunlight:not(.static) :is(i, b) {
+  transition: opacity 4s;
+}
+#sunlight[data-quality='low'] b {
+  animation: none;
+}
+#sunlight[data-quality='low'] i {
+  animation-timing-function: steps(36);
+}
+#sunlight[data-quality='high'] :is(b, i) {
+  animation-timing-function: ease-in-out;
+}
+#sunlight[data-quality='high'][data-light='1'] b {
+  animation-timing-function: linear;
+}
+#sunlight.static b {
+  transition: none !important;
+}
+#app.dimRoom .top .round,
+#app.dimRoom #rightDock {
+  filter: brightness(0.91);
+}
+#app.game.desk #tool-shelf,
+#app.desk #tool-bulb {
+  display: none;
+}
+#app.desk .tools #layouts {
+  max-width: 25px;
+  min-width: 24px;
+  margin-left: -7px;
+}
+#app.desk .tools #layouts svg {
+  width: 14px;
+}
+#field.carrying {
+  cursor: grabbing !important;
+}
+#batchBar.lower {
+  top: auto;
+  bottom: 14px;
+}
+#app #reference.passThrough,
+#app #floatBin.passThrough,
+#app #pinnedLens.passThrough {
+  opacity: 0.15;
+  pointer-events: none;
+}
+#app.noFloats :is(#reference, #floatBin, #pinnedLens) {
+  visibility: hidden;
+  pointer-events: none;
+}
+#app :is(#reference, #floatBin, #pinnedLens) {
+  transition: opacity 0.15s;
+}
+#app .stayBtn {
+  width: 25px;
+  height: 25px;
+  padding: 3px;
+  order: -1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+#app .stayBtn svg {
+  width: 15px;
+  height: 15px;
+}
+#app .stayBtn[aria-pressed='true'],
+.frameActions button[aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--paper);
+}
+#app.desk #filterStatus {
+  background: var(--mint);
+  color: var(--pine);
+  border-radius: 13px;
+}
+#app.desk #filterStatus span {
+  font-size: 11px;
+}
+#modal.seekDialog {
+  width: min(480px, 92vw);
+  max-height: 94dvh;
+}
+.seekDialog #seekTabs {
+  margin: 12px 0 19px;
+}
+#sourcePick {
+  position: relative;
+  margin: 0 auto;
+  max-height: 42vh;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+#sourcePick img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  object-fit: fill;
+}
+#sourcePick i {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid white;
+  box-shadow:
+    0 0 0 1px #285044cc,
+    0 0 0 480px #122d2545;
+}
+#shapePick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+#shapePick label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+}
+#shapePick label:first-child,
+#shapePick h3 {
+  grid-column: 1/-1;
+}
+#shapePick select {
+  font: inherit;
+  flex: 1;
+  padding: 8px;
+  background: var(--paper);
+  color: var(--pine);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#seekCopy,
+#lostPick p {
+  text-align: center;
+  color: var(--pine);
+  font-size: 14px;
+  margin: 18px 0;
+}
+.seekActions,
+.frameActions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.seekActions button {
+  margin: 0;
+  flex: 1;
+}
+.frameActions {
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.frameActions button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  background: var(--surface);
+  color: var(--pine);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+}
+.frameActions svg {
+  width: 16px;
+  height: 16px;
+}
+#modal.preferencesMac .calmOptions select {
+  min-width: 0;
+}
+#modal.preferencesMac .calmOptions {
+  column-gap: 24px;
+}
+[data-frame='4'],
+[data-sample='4'] {
+  --frame: #252727;
+}
+[data-frame='5'],
+[data-sample='5'] {
+  --frame: transparent;
+}
+[data-sample='5'] i {
+  background: linear-gradient(135deg, transparent 45%, #ae8270 47% 53%, transparent 55%);
+}
+#app #framed[data-frame='5'] {
+  --rim: 0px;
+  padding: 0;
+  box-shadow: none;
+}
+#app #framed canvas {
+  height: calc(100% - 2 * var(--rim));
+}
+#app.admiring #framed:not([data-frame='5']) {
+  --rim: clamp(7px, 1.7vh, 18px);
+  padding: var(--rim);
+  background: var(--frame);
+}
+#app.admiring #framed:not(.rectArt) {
+  width: min(94vw, 94dvh);
+}
+#app.finishing
+  :is(.top, .summary, .tools, #instruction, #rightDock, #reference, #floatBin, #pinnedLens) {
+  opacity: 0;
+  transition: opacity 0.21s;
+}
+#cardStyle {
+  flex-wrap: wrap;
+}
+#cardStyle button {
+  min-width: 52px;
+}
+#modal .cropForm .minimalCard {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+}
+#modal .cropForm #minimalCard {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--pine);
+}
+@media (max-height: 700px) {
+  .frameActions {
+    margin: 5px 0;
+  }
+  #app .samples {
+    margin: 10px 0;
+  }
+  #app .memory-links {
+    margin: 8px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app :is(#reference, #floatBin, #pinnedLens),
+  #app.finishing * {
+    transition: none !important;
+  }
+}
+
+#prefTabs {
+  margin-top: 14px;
+}
+.sceneChoices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  margin: 16px 0;
+}
+.sceneChoices button {
+  position: relative;
+  border-radius: 12px;
+  height: 69px;
+  overflow: hidden;
+  isolation: isolate;
+  text-align: left;
+  padding: 0;
+}
+.sceneChoices img,
+.sceneChoices button:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.sceneChoices button:after {
+  content: '';
+  background: linear-gradient(transparent 22%, #172720ba);
+  z-index: -1;
+}
+.sceneChoices b {
+  position: absolute;
+  bottom: 8px;
+  left: 11px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+.sceneChoices button:is(:hover, [aria-pressed='true']) {
+  outline: 2px solid var(--pine);
+  outline-offset: 1px;
+}
+.sceneChoices button[aria-pressed='true']:before {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  background: var(--paper);
+  color: var(--pine);
+  border-radius: 30px;
+  width: 21px;
+  height: 21px;
+  text-align: center;
+}
+#modal.preferencesMac #habits .calmOptions label:first-child {
+  grid-column: 1/-1;
+}
+#habits select {
+  max-width: 152px;
+}
+#modal.preferencesMac section .calmOptions label {
+  border: none;
+  padding-top: 0;
+}
+#modal.preferencesMac #handling small {
+  display: block;
+  margin-top: 18px;
+}
+#modal.preferencesMac .cta {
+  margin-top: 17px;
+}
+#modal.preferencesMac .calmOptions label {
+  min-height: 25px;
+}
+#modal.preferencesMac section[hidden],
+#modal.seekDialog [hidden] {
+  display: none !important;
+}
+@media (max-height: 690px) {
+  .sceneChoices button {
+    height: 52px;
+  }
+  #modal.preferencesMac {
+    padding: 18px 25px;
+  }
+  #modal.preferencesMac .calmOptions {
+    row-gap: 6px;
+  }
+}

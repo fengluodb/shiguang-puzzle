@@ -64,6 +64,9 @@ for (const file of [
   'workspace.css',
   'workspace.js',
   'reference.js',
+  'windowlight.js',
+  'windowlight.css',
+  'finder.js',
   'arrange.js',
   'mixer.js',
 ])
@@ -80,11 +83,11 @@ write(
     .replace(/\?v=\d+/g, '')
     .replace(
       '<script src="app.js">',
-      '<script src="album.js"></script><script src="studio-mac.js"></script><script src="desktop.js"></script><script src="arrange.js"></script><script src="mixer.js"></script><script src="calm.js"></script><script src="reference.js"></script><script src="workspace.js"></script><script src="bridge.js">',
+      '<script src="album.js"></script><script src="studio-mac.js"></script><script src="desktop.js"></script><script src="arrange.js"></script><script src="mixer.js"></script><script src="windowlight.js"></script><script src="finder.js"></script><script src="calm.js"></script><script src="reference.js"></script><script src="workspace.js"></script><script src="bridge.js">',
     )
     .replace(
       '</head>',
-      '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"><link rel="stylesheet" href="calm.css"><link rel="stylesheet" href="workspace.css"></head>',
+      '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"><link rel="stylesheet" href="calm.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="windowlight.css"></head>',
     )
-    .replace('慢慢拼，慢慢生活', '自在拼图桌'),
+    .replace('慢慢拼，慢慢生活', '窗边慢时光'),
 );

@@ -9,6 +9,7 @@ const workspace = (() => {
       finish: data.finish,
       still: data.stillLight,
       light,
+      stock: data.calm.stock,
       hush,
       mac: { brightness, folded, width, reference },
       quiet: { ...data.quiet },
@@ -20,15 +21,16 @@ const workspace = (() => {
     Object.assign(data, { finish: v.finish, room: v.room, stillLight: v.still });
     Object.assign(data.mac, v.mac);
     Object.assign(data.quiet, v.quiet);
-    Object.assign(data.calm, { light: v.light, hush: v.hush });
+    Object.assign(data.calm, { light: v.light, hush: v.hush, stock: v.stock ?? data.calm.stock });
   }
   function persistSoon() {
     clearTimeout(viewTimer);
     viewTimer = setTimeout(save, 260);
   }
   // Private designs may come from the separate shiguang: protocol. Read a
-  // decoded local copy once on demand. Cache only one small key per piece.
-  const tones = new WeakMap();
+  // decoded local copy once on demand. Retain only a 6×6 RGB swatch per piece.
+  const tones = new WeakMap(),
+    colors = new WeakMap();
   async function prepareColor(photo) {
     if (tones.has(photo)) return;
     const design = data.designs[id];
@@ -37,6 +39,7 @@ const workspace = (() => {
     const values = sampleColors(local);
     if (!values.length) throw Error('No colors');
     tones.set(photo, values);
+    colors.set(photo, values.rgb);
   }
   function rank(mode, photo) {
     if (mode === 'edge') return (g) => (edge(g.ids[0]) ? 0 : 1);
@@ -51,8 +54,10 @@ const workspace = (() => {
     const c = sample.getContext('2d');
     c.drawImage(photo, 0, 0, sample.width, sample.height);
     const key = [];
+    key.rgb = [];
     try {
       const data = c.getImageData(0, 0, sample.width, sample.height).data;
+      key.rgb.samples = data;
       for (let i = 0; i < job.h.length; i++) {
         let r = 0,
           g = 0,
@@ -64,6 +69,7 @@ const workspace = (() => {
             g += data[p + 1];
             b += data[p + 2];
           }
+        key.rgb.push([r / 16, g / 16, b / 16]);
         const shade = (r + g + b) / 12240;
         const hue = Math.atan2(1.732 * (g - b), 2 * r - g - b);
         key[i] =
@@ -280,6 +286,7 @@ const workspace = (() => {
       save();
     };
     el.classList.toggle('short', !!state.fold);
+    windowLight.pin(el);
     el.reposition = floating(el, el.firstElementChild, state, el.lastElementChild);
     updateBoxes();
   }
@@ -393,6 +400,7 @@ const workspace = (() => {
     const node = $('pinnedLens');
     node.querySelector('canvas').getContext('2d').drawImage($('lens'), 0, 0);
     node.querySelector('button').onclick = pinLens;
+    windowLight.pin(node);
     node.reposition = floating(node, node.firstElementChild, { x: 32, y: 96, w: 210 });
   }
   function transition() {
@@ -430,6 +438,7 @@ const workspace = (() => {
     clockTimer = setInterval(tick, 15000);
     app.classList.toggle('hushed', !!data.calm.hush);
     if (job.bin) showBox();
+    windowLight.pin($('reference'));
     if (!free && job.bin) art.addEventListener('load', updateBoxes, options);
     if (
       !free &&
@@ -483,7 +492,7 @@ const workspace = (() => {
       () => {
         $('keyList')?.insertAdjacentHTML(
           'beforeend',
-          '<p>Shift 拖动框选，Shift 点击增减选择。拖动选中碎片批量移动。按住 Option 查看细节，再按 L 固定对照。点「排列」可切换排列方式与原图底板。</p>',
+          '<p>Shift 拖动框选，Shift 点击增减选择。拖动选中碎片批量移动。按住 Option 查看细节，再按 L 固定对照。点「整理」旁的箭头可切换排列方式与原图底板。</p>',
         );
       },
       options,
@@ -505,6 +514,7 @@ const workspace = (() => {
     restore,
     rank,
     prepareColor,
+    colors,
     layouts,
     boxActions,
     showBox,

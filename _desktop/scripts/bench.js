@@ -32,6 +32,15 @@ function createBench() {
       if (!groups.includes(g) || !onTable(g) || g.locked) selected.delete(g);
     bar.hidden = !selected.size;
     const list = [...selected];
+    if (list.length) {
+      const points = list.flatMap((g) =>
+        g.ids.map((i) => (g.y + Math.floor(i / size) + 0.5 - cam.y) * cam.z),
+      );
+      bar.classList.toggle(
+        'lower',
+        Math.min(...points) < -height / 2 + 68 && Math.max(...points) < height / 2 - 68,
+      );
+    }
     bar.querySelector('b').textContent = list.reduce((s, g) => s + g.ids.length, 0) + ' 片';
     $('bindGroup').textContent = list.some((g) => g.bundle) ? '取消编组' : '临时编组';
     $('bindGroup').disabled = list.length < 2 && !list[0]?.bundle;
@@ -167,6 +176,7 @@ function createBench() {
       }
     } else {
       preview = { x: x / cam.z, y: y / cam.z };
+      touchDesk.avoid(e);
       setReceiving(e);
       sound.paper('slide');
     }
@@ -178,6 +188,7 @@ function createBench() {
     for (const g of stroke.prior) selected.add(g);
     stroke = preview = null;
     rect.hidden = true;
+    touchDesk.avoid(null);
     setReceiving(null);
     refresh();
   }
@@ -198,6 +209,7 @@ function createBench() {
     } else if (preview) {
       const delta = preview;
       preview = null;
+      touchDesk.avoid(null);
       setReceiving(null);
       if (overShelf(e) || overBin(e)) return putAway(overShelf(e) ? 1 : 0);
       remember(snapshot());

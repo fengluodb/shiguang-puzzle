@@ -97,6 +97,7 @@ const desktopUI = (() => {
     show(e, [
       desk.hasLocks() && ['unlock', '解锁所有组合', desk.unlockAll],
       ['zoom', '居中查看', desk.inspect],
+      ['shuffle', '轻轻拨开', desk.spread],
       ['bulb', '看看相邻碎片', () => desk.suggest(1)],
       g.ids.length > 1 && [
         g.locked ? 'unlock' : 'lock',
@@ -176,7 +177,7 @@ const desktopUI = (() => {
         head('鼠标与快捷键') +
           '<div id="keyList"><p>左键拖动碎片，右键打开碎片菜单。滚动鼠标滚轮，围绕指针缩放。</p><p>' +
           (free
-            ? '拖动空白处或按住中键平移。双击碎片居中查看，双击空白回到全览。按 ⌘Z 撤回。'
+            ? 'V 隐藏或恢复浮窗。点击轻放模式下按 Esc 放回原位。拖动空白处或按住中键平移。双击碎片居中查看，双击空白回到全览。按 ⌘Z 撤回。'
             : '放大后按住中键平移，点「复位」查看全图。') +
           '</p><p>按住空格查看原图，Tab 收放参考栏，H 查看提示，F 切换沉浸，Shift + F 切换纯净模式。底部停留呼出工具，右侧停留打开侧栏，Esc 退出。</p><p>B 打开托盘，M 静音，P 休息。自由模式按住 Option 查看细节，0 回到全览。</p></div>',
       );
@@ -209,7 +210,7 @@ const desktopUI = (() => {
       );
       on($('field'), 'contextmenu', freeMenu);
       on($('field'), 'dblclick', (e) => {
-        if (e.button !== 0 || desk.busy()) return;
+        if (e.button !== 0 || desk.busy() || data.calm.pickup) return;
         if (desk.selectAt(e)) desk.inspect();
         else desk.fit();
       });

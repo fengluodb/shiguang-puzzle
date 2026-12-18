@@ -245,10 +245,10 @@ fn export(dir: &Path, kind: &str, encoded: &str) -> Result<String> {
     for i in 0..100 {
         let name = format!(
             "拾光{}-{}-{i}.png",
-            if kind == "wall" {
-                "壁纸"
-            } else {
-                "纪念卡"
+            match kind {
+                "wall" => "壁纸",
+                "frame" => "相框画",
+                _ => "纪念卡",
             },
             now()
         );

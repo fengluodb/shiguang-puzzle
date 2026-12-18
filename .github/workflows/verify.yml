@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '24'
@@ -48,7 +49,7 @@ jobs:
       - name: Verify desktop layout invariants
         if: matrix.suite == 'desktop'
         run: node --test _desktop/arrange.test.cjs
-      - name: Exercise selection, references, immersion, idle rendering, audio, photos and saves
+      - name: Exercise click pickup, finder, idle rendering, scenes, album and frame exports
         if: matrix.suite == 'desktop'
         env:
           SHOTS: ${{ runner.temp }}/desktop-shots
@@ -56,6 +57,9 @@ jobs:
           node _desktop/scripts/prepare.cjs
           for script in _desktop/web/*.js; do node --check "$script"; done
           node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr _desktop/desktop.test.cjs
+      - name: Reopen actual V0.4 and V0.5 saves in the current desktop build
+        if: matrix.suite == 'desktop'
+        run: bash _desktop/scripts/compat.sh
       - name: Save desktop test screenshots for failure analysis
         if: failure() && matrix.suite == 'desktop'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -107,7 +111,7 @@ jobs:
         run: |
           cargo test --locked --release
           cargo build --locked --release --features smoke-test
-      - name: Verify color sampling, reference zoom, mixer, photo export and restart in WebKit
+      - name: Verify portrait filters, frame PNG dimensions and restart in WebKit
         timeout-minutes: 3
         env:
           SHIGUANG_TEST_WINDOW: '1'

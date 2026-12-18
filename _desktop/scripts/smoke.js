@@ -39,6 +39,7 @@
         await wait(() => desk?.ready(), 'Resume');
         check(!modal.open, 'Intro on resume');
         check(job.reference?.z === 1.5, 'Reference zoom lost');
+        check(data.calm.stock === 2 && data.calm.pickup, 'Paper or click settings lost');
         check(
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
@@ -53,6 +54,10 @@
         for (const i of job.order) place(i, i);
         await wait(() => document.querySelector('.admiring'), 'Completion');
         document.querySelector('#framed').click();
+        $('cuts').click();
+        check($('framed').querySelector('.cuts'), 'Missing seam overlay');
+        $('exportFrame').click();
+        await wait(() => !$('exportFrame').disabled, 'Frame export');
         document.querySelector('#writeNote').click();
         document.querySelector('#noteText').value = '初见拾光';
         document.querySelector('#saveNote').click();
@@ -111,6 +116,14 @@
       await wait(() => desk?.ready(), 'Portrait game');
       check(job.h.length > n * n, 'Portrait geometry');
       await workspace.prepareColor(desk.photo);
+      $('seekPieces').click();
+      $('seekTabs').children[1].click();
+      const edge = $('shapePick').querySelector('select');
+      edge.selectedIndex = 2;
+      edge.dispatchEvent(new Event('change', { bubbles: true }));
+      $('applySeek').click();
+      check($('filterStatus').textContent.includes('4 片'), 'Portrait corner filter');
+      $('filterStatus').click();
       desk.tidy('color', 0.2);
       check(job.underlay === 0.2 && job.arrangement === 'color', 'Private layout');
       await album.invoke('export_png', {
@@ -143,6 +156,12 @@
       check(panel.clientWidth && !$('shelfPanel').hidden, 'Immersive shelf');
       studio.leave();
       check(!app.classList.contains('pure') && panel.clientWidth, 'Leave pure mode');
+      data.calm.pickup = true;
+      data.calm.stock = 2;
+      data.calm.light = -4;
+      calm.light();
+      check($('sunlight').classList.contains('flow'), 'Slow light');
+      desk.restyle();
       data.calm.light = 2;
       calm.light();
       check($('sunlight').dataset.light === '2', 'Lighting');

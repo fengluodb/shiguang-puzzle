@@ -10,9 +10,21 @@ function breathe() {
   if (!tracks.size || !data.calm.natural || data.calm.eco || document.hidden) return;
   driftTimer = setTimeout(
     () => {
-      for (const track of tracks.values()) {
-        const depth = 0.8 + 0.2 * Math.random();
-        fade(track.bus.gain, track.level * depth, 2.7);
+      const rain = 0.5 + 0.5 * Math.sin(ctx.currentTime / 48);
+      if (calm.motion() && !data.stillLight && !app.classList.contains('onBreak'))
+        $('sunlight')?.style.setProperty('--rain', 0.44 + 0.48 * rain);
+      for (const [index, track] of tracks) {
+        const depth = index === 1 ? 0.65 + 0.33 * rain : 0.8 + 0.2 * Math.random();
+        fade(track.bus.gain, track.level * depth, 3.8);
+        if (Math.random() > 0.55 || app.classList.contains('onBreak')) continue;
+        const t = ctx.currentTime + 0.15,
+          l = track.source;
+        if (index === 1) {
+          note(l, t, 880, 630, 0.24, 0.042, 0.005);
+          note(l, t + 0.36, 720, 490, 0.28, 0.026, 0.007);
+        } else if (index === 0 || index === 2 || index === 5)
+          rustle(l, t, 280 + Math.random() * 180, 2.8, 0.08);
+        else if (index === 3) rustle(l, t, 1520, 0.065, 0.11);
       }
       breathe();
     },
@@ -115,7 +127,8 @@ function sync() {
     }, 510);
 }
 function paper(kind) {
-  if (!active || data.mute || !data.quiet.effects || document.hidden) return;
+  if (!data.calm.moveAudio || !active || data.mute || !data.quiet.effects || document.hidden)
+    return;
   if (kind === 'slide') {
     if (performance.now() - lastSlide < 260) return;
     lastSlide = performance.now();
@@ -130,7 +143,9 @@ function paper(kind) {
     },
   };
   const t = ctx.currentTime + 0.003;
-  const pitch = 0.87 + 0.26 * Math.random();
+  const pitch =
+    (data.calm.stock === 2 ? 0.72 : data.calm.stock === 1 ? 1.15 : 1) *
+    (0.87 + 0.26 * Math.random());
   if (kind === 'slide') rustle(l, t, 650 * pitch, 0.18, 0.055);
   else if (kind === 'lift') rustle(l, t, 2400 * pitch, 0.12, 0.19);
   else {

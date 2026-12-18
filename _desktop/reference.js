@@ -19,6 +19,7 @@ function createReference() {
  <div class="ref-crop">${img(id)}<i hidden></i></div><div class="ref-controls">
  ${tool('focus', '框选放大', 'area')}${tool('minus', '缩小原图', 'out')}${tool('plus', '放大原图', 'in')}${tool('opacity', '切换透明度', 'fade')}${tool('resize', '调整大小', 'resize')}</div>`;
   app.append(panel);
+  windowLight.pin(panel);
   const control = (k) => panel.querySelector('[data-ref="' + k + '"]'),
     crop = panel.querySelector('.ref-crop'),
     box = crop.lastElementChild;

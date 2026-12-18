@@ -17,7 +17,7 @@ fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             Some(AboutMetadata {
                 name: Some("拾光拼图".into()),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
-                copyright: Some("自在拼图桌  ·  慢慢拼，慢慢生活".into()),
+                copyright: Some("窗边慢时光  ·  慢慢拼，慢慢生活".into()),
                 ..Default::default()
             }),
         )
@@ -123,7 +123,7 @@ fn main() {
                 .unwrap_or([1160., 760.]);
             app.manage(Library::open(dir, pictures)?);
             let view = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("拾光拼图 · 自在拼图桌")
+                .title("拾光拼图 · 窗边慢时光")
                 .disable_drag_drop_handler()
                 .inner_size(size[0], size[1])
                 .min_inner_size(840., 600.)
