@@ -1,0 +1,8 @@
+/target/
+/web/
+/dist/
+/*.dmg
+/node_modules/
+
+/gen/
+/scripts/__pycache__/

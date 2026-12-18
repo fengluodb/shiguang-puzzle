@@ -1,0 +1,61 @@
+// Stage only the files the game uses. No builds or source edits in the Pages root.
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const desktop = path.resolve(__dirname, '..');
+const stage = path.join(desktop, 'web');
+function read(file) {
+  console.log('cargo:rerun-if-changed=../' + file);
+  return fs.readFileSync(path.join(desktop, '..', file));
+}
+function write(file, bytes) {
+  const target = path.join(stage, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, bytes);
+}
+fs.rmSync(stage, { recursive: true, force: true });
+const html = read('index.html').toString();
+const scripts = [...html.matchAll(/<script src="([\w.-]+\.js)(?:\?[^"]*)?"><\/script>/g)].map(
+  (m) => m[1],
+);
+assert.equal(scripts.at(-1), 'app.js');
+for (const name of scripts) {
+  let js = read(name).toString();
+  if (name === 'catalog.js') {
+    const pictures = [...js.matchAll(/'([a-z]+\.jpg)'/g)];
+    assert.equal(pictures.length, 16);
+    for (const [, file] of pictures) {
+      write(file, read(file));
+      write('thumbs/' + file, read('thumbs/' + file));
+    }
+  }
+  if (name === 'sound.js') {
+    const tracks = [...js.matchAll(/'(audio\/[a-z]+\.mp3)'/g)];
+    assert.equal(tracks.length, 5);
+    for (const [, file] of tracks) write(file, read(file));
+  }
+  if (name === 'app.js') {
+    assert.equal(js.match(/localStorage\./g)?.length, 4, 'Review the desktop save adapter');
+    js = js
+      .replaceAll('localStorage.', 'desktopStorage.')
+      .replace('拼图进度自动保存在当前浏览器。', '进度自动保存在这台 Mac 上。')
+      .replace('存储不可用，进度仅在本次打开时保留。', '本次进度暂时无法写入磁盘。');
+  }
+  if (name === 'memories.js') js = js.replace('仅保存在当前浏览器', '仅保存在这台 Mac 上');
+  write(name, js);
+}
+write('style.css', read('style.css'));
+write('bridge.js', fs.readFileSync(path.join(desktop, 'bridge.js')));
+const policy =
+  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+write(
+  'index.html',
+  html
+    .replace(
+      '<head>',
+      '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + policy + '">',
+    )
+    .replace(/\?v=\d+/g, '')
+    .replace('<script src="app.js">', '<script src="bridge.js">')
+    .replace('慢慢拼，慢慢生活', '初见拾光'),
+);

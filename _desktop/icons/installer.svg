@@ -1,0 +1,20 @@
+<svg width="640" height="400" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0.2" y2="1">
+    <stop stop-color="#faf9ed"/><stop offset=".8" stop-color="#fff1d8"/><stop offset="1" stop-color="#ffdea8"/>
+  </linearGradient>
+</defs>
+<rect width="640" height="400" fill="url(#sky)"/>
+<g font-family="PingFang SC, sans-serif" text-anchor="middle">
+  <text x="320" y="66" font-family="Songti SC, serif" font-size="28" font-weight="bold" letter-spacing="4" fill="#244f40">拾光拼图</text>
+  <text x="320" y="100" font-size="15" fill="#537060">将左侧的拼图拖入「应用程序」即可安装</text>
+</g>
+<path d="M273 195H367M353 181l14 14-14 14" fill="none" stroke="#688977" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+<circle cx="460" cy="342" r="34" fill="#ffbf5f"/>
+<path d="M0 310Q65 281 154 327T335 344Q397 303 437 339Q518 371 640 301V400H0Z" fill="#bbcec0"/>
+<path d="M0 374Q118 303 227 346T452 361Q523 325 640 346V400H0Z" fill="#78a995"/>
+<path d="M0 358Q88 330 228 375T480 377Q556 344 640 363V400H0Z" fill="#407d6c"/>
+<g stroke="#5b887a" fill="none" stroke-width="2" stroke-linecap="round">
+<path d="M504 290q6-1 9 5 2-7 9-8M540 303q5-1 7 4 3-5 7-6M84 80q6-1 9 5 3-6 9-8"/>
+</g>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="paper" x2=".25" y2="1">
+      <stop stop-color="#ffffed"/><stop offset="1" stop-color="#fce9bc"/>
+    </linearGradient>
+    <linearGradient id="jade" x1="0" y1="0" x2=".38" y2="1">
+      <stop stop-color="#75bc89"/><stop offset=".5" stop-color="#3f916e"/><stop offset="1" stop-color="#226351"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#ffce54"/><stop offset="1" stop-color="#ff9b15"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur stdDeviation="14"/></filter>
+    <path id="piece" d="M5 13Q5 9 9 9H16C14 1 26 1 24 9H31Q35 9 35 13V20C27 17 27 30 35 27V34Q35 38 31 38H24C27 30 14 30 16 38H9Q5 38 5 34V27C-2 30 -2 17 5 20Z"/>
+  </defs>
+  <rect x="100" y="124" width="824" height="820" rx="189" fill="#4c3015" opacity=".23" filter="url(#shadow)"/>
+  <rect x="100" y="100" width="824" height="824" rx="189" fill="url(#paper)"/>
+  <rect x="105" y="105" width="814" height="814" rx="185" stroke="white" stroke-opacity=".62" stroke-width="7" fill="none"/>
+  <g transform="translate(168 170) scale(16.6) rotate(-12 21 21)">
+    <use href="#piece" fill="#235542" transform="translate(0 1.1)"/>
+    <use href="#piece" fill="url(#jade)" stroke="#e6ffd6" stroke-opacity=".45" stroke-width=".22"/>
+    <path d="M13 21v1m10-1v1m-8 4q3 3 6 0" stroke="#fffef0" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <g fill="#ffde97" opacity=".7"><ellipse cx="10.8" cy="24.3" rx="1.75" ry=".92"/><ellipse cx="25.2" cy="24.3" rx="1.75" ry=".92"/></g>
+  </g>
+  <path d="M739 170Q753 257 831 267Q754 279 739 366Q725 279 647 267Q725 257 739 170Z" fill="url(#gold)"/>
+  <circle cx="803" cy="191" r="12" fill="#ffb32e"/>
+</svg>

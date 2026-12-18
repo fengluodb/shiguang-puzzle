@@ -1,0 +1,101 @@
+// Included in the isolated test build only. Start the same binary twice.
+(() => {
+  const errors = [];
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const check = (condition, message) => {
+    if (!condition) throw Error(message);
+  };
+  addEventListener('error', (e) => errors.push(e.message + ' ' + e.filename + ':' + e.lineno));
+  addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
+  const wait = async (fn, message) => {
+    for (let i = 0; i < 100; i++) {
+      if (fn()) return;
+      if (errors.length) throw Error(errors.join('; '));
+      await sleep(60);
+    }
+    throw Error(message);
+  };
+  const report = (passed, report) =>
+    window.__TAURI__.core.invoke('test_result', { passed, report });
+  addEventListener('load', async () => {
+    try {
+      await wait(
+        () => window.gameAction && document.querySelector('.poster'),
+        'Home: ' + document.body.innerText.slice(0, 100),
+      );
+      check(location.protocol === 'tauri:', 'Expected embedded assets');
+      if (data.jobs['0-6-free']) {
+        document.querySelector('.poster').click();
+        await wait(() => desk?.ready(), 'Resume');
+        check(
+          job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
+          'Free desk not restored',
+        );
+        setRegion(-1);
+        go('home');
+        id = 5;
+        free = false;
+        n = 4;
+        play(true);
+        await wait(() => document.querySelector('.piece'), 'Guided board');
+        for (const i of job.order) place(i, i);
+        await wait(() => document.querySelector('.admiring'), 'Completion');
+        document.querySelector('#framed').click();
+        document.querySelector('#writeNote').click();
+        document.querySelector('#noteText').value = '初见拾光';
+        document.querySelector('#saveNote').click();
+        await desktopStorage.flushed();
+        const [state] = await window.__TAURI__.core.invoke('load_records');
+        check(JSON.parse(state).collection['5-4'].note === '初见拾光', 'Journal write failed');
+        check(!errors.length, errors.join('; '));
+        return report(
+          true,
+          'Restored region, 35 groups, guided completion, quiet view and saved journal',
+        );
+      }
+      window.gameAction('library');
+      const thumbs = [...document.querySelectorAll('.shelf img')];
+      check(thumbs.length === 16, 'Thumbnail count');
+      await Promise.all(
+        thumbs.map((i) => {
+          i.loading = 'eager';
+          return i.decode();
+        }),
+      );
+      for (const src of images.filter(Boolean)) {
+        const pic = new Image();
+        pic.src = src;
+        await pic.decode();
+        check(pic.naturalWidth === 1254, 'Failed image ' + src);
+      }
+      const ctx = new AudioContext();
+      for (const src of recordings) {
+        const response = await fetch(src);
+        check(response.ok, 'Failed audio ' + src);
+        const clip = await ctx.decodeAudioData(await response.arrayBuffer());
+        check(clip.duration > 1, src);
+      }
+      await ctx.close();
+      data.mute = true;
+      window.gameAction('home');
+      document.querySelector('.poster').click();
+      document.querySelector('.levels button:nth-child(2)').click();
+      document.querySelector('.mode button:first-child').click();
+      document.querySelector('.wide').click();
+      await wait(() => desk?.ready(), 'Desk');
+      document.querySelector('#zoneButton').click();
+      document.querySelector('[data-area="3"]').click();
+      document.querySelector('#tool-bulb').click();
+      document.querySelector('[data-help="2"]').click();
+      check(job.groups.length === 35 && job.zone.index === 3, 'Free join');
+      await desktopStorage.flushed();
+      check(!errors.length, errors.join('; '));
+      return report(
+        true,
+        'Loaded 16 thumbs, 16 original pictures and decoded 5 tracks offline. Saved first join.',
+      );
+    } catch (e) {
+      return report(false, String(e) + ' ' + e.stack + ' ' + errors.join('; '));
+    }
+  });
+})();

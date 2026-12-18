@@ -1,0 +1,21 @@
+[package]
+name = "shiguang-puzzle"
+version = "0.1.0"
+description = "拾光拼图 · 初见拾光"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde_json = "1"
+
+[features]
+default = ["custom-protocol"]
+smoke-test = []
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = "symbols"

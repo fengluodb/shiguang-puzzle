@@ -1,0 +1,19 @@
+use std::process::Command;
+
+fn main() {
+    for name in [
+        "scripts/prepare.cjs",
+        "bridge.js",
+        "icons/icon.png",
+        "src",
+        "tauri.conf.json",
+    ] {
+        println!("cargo:rerun-if-changed={name}");
+    }
+    let status = Command::new("node")
+        .arg("scripts/prepare.cjs")
+        .status()
+        .expect("需要安装 Node.js");
+    assert!(status.success(), "无法准备离线资源");
+    tauri_build::build();
+}
