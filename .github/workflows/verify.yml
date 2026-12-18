@@ -1,0 +1,119 @@
+name: Puzzle CI and macOS delivery
+
+on:
+  push:
+    branches: [main]
+    tags: ['desktop-v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: puzzle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  browser:
+    name: Web and desktop interactions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - name: Install Chromium and Chinese fonts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --no-save playwright@1.62.1
+          "$RUNNER_TEMP/ui/node_modules/.bin/playwright" install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+          echo "NODE_PATH=$RUNNER_TEMP/ui/node_modules" >> "$GITHUB_ENV"
+      - name: Check the shared game and standalone web bundle
+        run: |
+          node -e "require('playwright')"
+          node --test --test-concurrency=1 *.test.cjs
+          node offline.cjs "$RUNNER_TEMP/offline.html"
+      - name: Exercise the staged desktop game
+        run: |
+          node _desktop/scripts/prepare.cjs
+          node --test _desktop/desktop.test.cjs
+          git diff --exit-code
+
+  mac:
+    name: macOS arm64 package
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: _desktop
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+      - name: Check tools and architecture
+        run: |
+          test "$(uname -m)" = arm64
+          rustup default stable
+          rustup component add rustfmt
+          echo "compiler=$(rustc -V | cut -d' ' -f2)" >> "$GITHUB_ENV"
+          cargo fmt --check
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            _desktop/target/release
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.compiler }}-${{ hashFiles('_desktop/Cargo.lock') }}
+      - name: Check saves and two offline WebKit launches
+        run: |
+          cargo test --locked --release
+          ./scripts/smoke.sh
+      - name: Build and verify ad hoc signed DMG
+        run: |
+          python3 -m venv "$RUNNER_TEMP/dmg"
+          "$RUNNER_TEMP/dmg/bin/python" -m pip install dmgbuild==1.6.5
+          DMGBUILD="$RUNNER_TEMP/dmg/bin/dmgbuild" ./scripts/package.sh
+          cd dist
+          shasum -a 256 -c *.dmg.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macOS-arm64
+          path: |
+            _desktop/dist/*.dmg
+            _desktop/dist/*.dmg.sha256
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  release:
+    name: Publish tagged desktop build
+    needs: [browser, mac]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/desktop-v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macOS-arm64
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c *.dmg.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "拾光拼图 ${GITHUB_REF_NAME#desktop-} · macOS" \
+            --notes "适用于 Apple 芯片、macOS 13 及以上。拖至应用程序即可安装。此构建使用本地临时签名，未经 Apple 公证。" \
+            *.dmg *.dmg.sha256

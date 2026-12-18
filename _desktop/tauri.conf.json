@@ -1,6 +1,6 @@
 {
   "productName": "拾光拼图",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.fengluodb.shiguang-puzzle",
   "build": { "frontendDist": "web" },
   "app": {

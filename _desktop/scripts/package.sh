@@ -4,8 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ "$(uname -s)" == Darwin ]]
 export MACOSX_DEPLOYMENT_TARGET=13.0
-cargo build --locked --release
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+[[ "$version" == "$(node -p "require('./tauri.conf.json').version")" ]]
+[[ "$version" == "$(cargo metadata --locked --format-version 1 --no-deps | node -pe "JSON.parse(require('fs').readFileSync(0)).packages[0].version")" ]]
+if [[ "${GITHUB_REF:-}" == refs/tags/* ]]; then
+  [[ "$GITHUB_REF" == "refs/tags/desktop-v$version" ]] || { echo "Expected desktop-v$version"; exit 1; }
+fi
+cargo build --locked --release
 arch=$(uname -m)
 app="dist/拾光拼图.app"
 dmg="dist/Shiguang-Puzzle-$version-macOS-$arch.dmg"
@@ -32,4 +37,4 @@ mv "$bundle" "$app"
 if [[ -e "$dmg" ]]; then mv "$dmg" "$stage/previous.dmg"; fi
 "${DMGBUILD:-dmgbuild}" -s scripts/dmg.py "拾光拼图" "$dmg"
 hdiutil verify "$dmg"
-shasum -a 256 "$dmg"
+(cd dist && shasum -a 256 "$(basename "$dmg")" | tee "$(basename "$dmg").sha256")

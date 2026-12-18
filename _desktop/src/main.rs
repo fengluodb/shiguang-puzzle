@@ -59,7 +59,7 @@ fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             Some(AboutMetadata {
                 name: Some("拾光拼图".into()),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
-                copyright: Some("初见拾光  ·  慢慢拼，慢慢生活".into()),
+                copyright: Some("我的拼图桌  ·  慢慢拼，慢慢生活".into()),
                 ..Default::default()
             }),
         )
@@ -99,7 +99,13 @@ fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     }
     let game = game.build()?;
     let edit = SubmenuBuilder::new(handle, "编辑")
-        .undo_with_text("撤销")
+        .item(&MenuItem::with_id(
+            handle,
+            "undo",
+            "撤销",
+            true,
+            Some("CmdOrCtrl+Z"),
+        )?)
         .redo_with_text("重做")
         .separator()
         .cut_with_text("剪切")
@@ -144,7 +150,7 @@ fn main() {
                 PathBuf::from(std::env::var_os("SHIGUANG_TEST_DIR").expect("Run scripts/smoke.sh"));
             app.manage(Saves(dir));
             let view = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("拾光拼图 · 初见拾光")
+                .title("拾光拼图 · 我的拼图桌")
                 .inner_size(1160., 760.)
                 .min_inner_size(840., 600.)
                 .resizable(true)

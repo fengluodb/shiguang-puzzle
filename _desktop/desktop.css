@@ -1,0 +1,476 @@
+/* Window chrome and library */
+:root {
+  --side: clamp(154px, 16vw, 205px);
+  --pad: clamp(22px, 3.7vw, 62px);
+}
+body:is([data-page='home'], [data-page='library'], [data-page='gallery'], [data-page='me']) {
+  padding-left: var(--side);
+  --foot: 0px;
+}
+body #mast {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--side);
+  height: 100dvh;
+  background: #f1f1e6;
+  border-right: 1px solid var(--line);
+  justify-content: space-between;
+  align-items: center;
+  padding: 36px 0 26px;
+  flex-direction: column;
+  display: flex;
+  z-index: 5;
+}
+#mast .brand {
+  font-size: clamp(18px, 2vw, 24px);
+}
+body nav {
+  position: fixed;
+  inset: 120px auto auto 0;
+  width: var(--side);
+  height: auto;
+  background: none;
+  backdrop-filter: none;
+  border: none;
+  transform: none;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px;
+}
+body nav button {
+  width: 100%;
+  min-height: 46px;
+  gap: 15px;
+  border-radius: 13px;
+  flex-direction: row;
+  font-size: 15px;
+  font-weight: 500;
+}
+body nav button.current {
+  background: var(--pine);
+  color: var(--paper);
+  box-shadow: 0 3px 9px #34584419;
+}
+body nav .current svg {
+  color: inherit;
+}
+nav .current:before,
+.mobileHead {
+  display: none;
+}
+body:not([data-page='home']) #mast:not([hidden]) + #app {
+  padding-top: 32px;
+}
+body[data-page='home'] #app {
+  padding: 0 var(--pad) 20px;
+}
+#welcome {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: clamp(23px, 6vh, 65px) 0 clamp(18px, 4vh, 45px);
+}
+#welcome h1 {
+  margin: 0;
+  font: 800 clamp(26px, 2.6vw, 36px) var(--serif);
+  letter-spacing: 0.05em;
+}
+#welcome span {
+  font-size: 14px;
+  color: var(--sub);
+}
+#app .home {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(245px, 1fr);
+  min-height: 0;
+  gap: 4%;
+  align-items: center;
+}
+.home .poster .cover img,
+.home .poster .snapshot {
+  height: clamp(320px, 100dvh - 248px, 560px);
+}
+.home .books {
+  grid-template-columns: 1fr;
+  gap: clamp(8px, 1.6vh, 18px);
+}
+.home .books .book {
+  display: flex;
+  gap: 12px;
+  padding: 6px;
+  align-items: center;
+}
+.home .books .book img {
+  height: clamp(70px, 14dvh, 128px);
+  width: 32%;
+}
+.home .titlebar {
+  margin: 0 0 16px;
+}
+.home .photoAction {
+  margin-top: 18px;
+  height: 54px;
+}
+.home .poster .caption {
+  padding: 18px;
+}
+@media (max-width: 1000px), (max-height: 675px) {
+  .home .poster .cta {
+    padding: 0 12px;
+    font-size: 14px;
+    height: 40px;
+  }
+  .home .poster .caption {
+    padding: 13px;
+  }
+  .home .caption h2,
+  .home .titlebar h2 {
+    font-size: 21px;
+  }
+  .home .books .book img {
+    height: clamp(64px, 11.7dvh, 110px);
+  }
+  .home .books h3 {
+    font-size: 17px;
+  }
+  .home .photoAction {
+    margin-top: 12px;
+    height: 44px;
+  }
+}
+/* An independent work area keeps the reference clear of dragged groups. */
+#app.game {
+  max-width: none;
+  height: 100dvh;
+  padding: 0 16px 12px;
+  overflow: hidden;
+  --dock: clamp(196px, 21vw, 294px);
+}
+#app.game .top {
+  width: 100%;
+  max-width: none;
+  height: 54px;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+#app.game .top > b {
+  max-width: 32vw;
+  font: 700 20px var(--serif);
+}
+#app.game #zoneButton {
+  margin-left: auto;
+}
+#app.game .top > .round:last-child {
+  margin-left: 0;
+}
+#foldDock {
+  display: grid;
+  place-items: center;
+  color: var(--pine);
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+#foldDock svg {
+  width: 18px;
+}
+.folded #foldDock svg {
+  transform: rotate(180deg);
+}
+#app.game.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--dock);
+  grid-template-rows: 54px 28px minmax(0, 1fr) 28px 56px;
+  column-gap: 14px;
+}
+#app.desk .top {
+  grid-column: 1/-1;
+}
+#app.desk .summary {
+  position: static;
+  grid-area: 2/1/3/-1;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  justify-content: center;
+  padding: 0 0 9px;
+}
+#app.desk .summary span:first-child {
+  display: inline;
+}
+#app.desk .summary .track {
+  width: min(24vw, 300px);
+}
+#app.desk #table {
+  grid-area: 3/1;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  --rail: 0px;
+}
+#app.desk #instruction {
+  grid-area: 4/1;
+  padding: 4px 0;
+  height: auto;
+}
+#app.desk .tools {
+  grid-area: 5/1;
+  height: 56px;
+  max-width: 860px;
+  justify-content: center;
+}
+#app.game .tools button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  height: 50px;
+  min-width: 0;
+  border-radius: 12px;
+}
+#app.game .tools button svg {
+  width: 20px;
+  height: 20px;
+}
+#zoomLevel {
+  font-size: 12px;
+  min-width: 4ch;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  text-align: center;
+}
+#app.desk.folded,
+#app.desk.immersed {
+  grid-template-columns: 1fr;
+}
+#app.folded #rightDock,
+#app.immersed #rightDock {
+  display: none;
+}
+#app.desk.immersed {
+  padding: 0;
+  grid-template-rows: 1fr;
+}
+#app.desk.immersed #table {
+  grid-area: 1/1;
+}
+#app.desk.immersed .tools {
+  grid-area: auto;
+}
+#rightDock {
+  grid-area: 3/2/-1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 14px;
+  min-height: 0;
+  box-shadow: 0 3px 14px #48321108;
+}
+.dockHeading,
+.dockButtons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.dockHeading b,
+#rightDock strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+#shortcuts {
+  color: var(--pine);
+  font-size: 12px;
+  padding: 2px;
+}
+#shortcuts:hover {
+  text-decoration: underline;
+}
+#miniature {
+  position: relative;
+  display: block;
+  flex: none;
+  align-self: center;
+  width: min(100%, 31dvh);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  cursor: zoom-in;
+}
+#miniature img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#focusMark {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 100vmax #18281b85;
+}
+.dockButtons button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 13px;
+  height: 36px;
+  color: var(--pine);
+  background: var(--mint);
+  border-radius: 10px;
+}
+.dockButtons svg,
+#pieceMenu svg {
+  width: 17px;
+  height: 17px;
+}
+#zoneInfo {
+  margin: auto 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 2;
+}
+#rightDock #shelfPanel {
+  position: relative;
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: 28px minmax(0, 1fr) 36px;
+  background: none;
+  box-shadow: none;
+  gap: 8px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+}
+#rightDock #shelfPanel.receiving #shelfItems {
+  border: 2px solid var(--pine);
+  background: var(--mint);
+}
+#shelfClose {
+  display: none;
+}
+#shelfTotal {
+  color: var(--sub);
+}
+#rightDock #shelfItems {
+  grid-column: 1/-1;
+  display: grid;
+  height: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: #96865e0a;
+}
+#rightDock #shelfItems:has(span) {
+  align-content: center;
+}
+#shelfItems span {
+  grid-column: 1/-1;
+}
+#rightDock #shelfSave {
+  grid-column: 1/-1;
+  min-height: 36px;
+  width: 100%;
+  font-size: 13px;
+}
+#pieceMenu {
+  position: fixed;
+  z-index: 50;
+  width: 183px;
+  background: var(--paper);
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px #281d1030;
+}
+#pieceMenu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+  width: 100%;
+  border-radius: 9px;
+}
+#pieceMenu button:hover,
+#pieceMenu button:focus-visible,
+#foldDock:hover,
+.dockButtons button:hover,
+#app.game .tools button:enabled:hover {
+  background: var(--mint);
+  color: var(--pine);
+}
+#app.game:not(.desk) {
+  --size: min(100dvh - 161px, 100vw - 380px, 900px);
+}
+#app.game:not(.desk) .progress {
+  height: 26px;
+  margin: 0;
+  padding: 0 0 10px;
+}
+#app.game:not(.desk) .play {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  height: calc(100dvh - 96px);
+  min-height: 0;
+  padding: 0;
+  gap: 24px;
+}
+#app.game:not(.desk) .tray {
+  width: clamp(295px, 31vw, 420px);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+}
+#app.game:not(.desk) .tools {
+  height: 62px;
+  justify-content: space-around;
+}
+#app.game:not(.desk) #pieces {
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  height: auto;
+  min-height: 0;
+  flex: 1;
+}
+.tray #rightDock {
+  flex: none;
+  box-shadow: none;
+  border: none;
+  background: none;
+  padding: 0 0 12px;
+  gap: 6px;
+}
+.tray #miniature {
+  width: min(29dvh, 85%);
+}
+#app.game.immersed:not(.desk) .play {
+  height: 100dvh;
+}
+#app.game.immersed:not(.desk) #pieces,
+#app.game.folded:not(.desk) #pieces {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+}
+#app.game.immersed:not(.desk) {
+  padding: 0;
+  --size: min(100dvh - 28px, 100vw - 370px);
+}

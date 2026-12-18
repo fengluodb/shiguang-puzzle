@@ -42,10 +42,11 @@ for (const name of scripts) {
       .replace('存储不可用，进度仅在本次打开时保留。', '本次进度暂时无法写入磁盘。');
   }
   if (name === 'memories.js') js = js.replace('仅保存在当前浏览器', '仅保存在这台 Mac 上');
-  write(name, js);
+  write(name, require('./adapt.cjs')(name, js));
 }
 write('style.css', read('style.css'));
-write('bridge.js', fs.readFileSync(path.join(desktop, 'bridge.js')));
+for (const file of ['bridge.js', 'desktop.css', 'desktop.js'])
+  write(file, fs.readFileSync(path.join(desktop, file)));
 const policy =
   "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 write(
@@ -56,6 +57,7 @@ write(
       '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + policy + '">',
     )
     .replace(/\?v=\d+/g, '')
-    .replace('<script src="app.js">', '<script src="bridge.js">')
-    .replace('慢慢拼，慢慢生活', '初见拾光'),
+    .replace('<script src="app.js">', '<script src="desktop.js"></script><script src="bridge.js">')
+    .replace('</head>', '<link rel="stylesheet" href="desktop.css"></head>')
+    .replace('慢慢拼，慢慢生活', '我的拼图桌'),
 );

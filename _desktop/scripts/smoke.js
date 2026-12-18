@@ -27,6 +27,11 @@
       if (data.jobs['0-6-free']) {
         document.querySelector('.poster').click();
         await wait(() => desk?.ready(), 'Resume');
+        if (data.collection['5-4']?.note === '初见拾光') {
+          check(job.n === 6 && job.groups.length === 35, 'Legacy desk');
+          check(!errors.length, errors.join('; '));
+          return report(true, 'Restored existing desk and journal from earlier build');
+        }
         check(
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
@@ -83,6 +88,17 @@
       document.querySelector('.mode button:first-child').click();
       document.querySelector('.wide').click();
       await wait(() => desk?.ready(), 'Desk');
+      const panel = document.getElementById('rightDock');
+      check(panel.clientWidth > 160 && $('field').clientHeight > 300, 'Desktop layout');
+      await $('miniature').querySelector('img').decode();
+      $('foldDock').click();
+      check(!panel.clientWidth, 'Collapse reference');
+      $('foldDock').click();
+      check(panel.clientWidth && !$('shelfPanel').hidden, 'Restore shelf');
+      desk.suggest(2);
+      check(job.groups.length === 35, 'Join before undo');
+      window.gameAction('undo');
+      check(job.groups.length === 36, 'Mac Edit menu undo');
       document.querySelector('#zoneButton').click();
       document.querySelector('[data-area="3"]').click();
       document.querySelector('#tool-bulb').click();

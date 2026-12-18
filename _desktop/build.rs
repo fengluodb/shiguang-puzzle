@@ -4,6 +4,9 @@ fn main() {
     for name in [
         "scripts/prepare.cjs",
         "bridge.js",
+        "desktop.js",
+        "desktop.css",
+        "scripts/adapt.cjs",
         "icons/icon.png",
         "src",
         "tauri.conf.json",

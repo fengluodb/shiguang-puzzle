@@ -15,9 +15,17 @@ const desktopStorage = (() => {
       script.src = 'app.js';
       script.onload = () => {
         window.gameAction = (action) => {
+          if (
+            action === 'undo' &&
+            document.activeElement.matches('input,textarea,[contenteditable]')
+          ) {
+            document.execCommand('undo');
+            return;
+          }
           if (modal.open || drag || desk?.busy() || app.inert || app.classList.contains('admiring'))
             return;
-          if (action === 'help') help();
+          if (action === 'undo' && screenId === 'game') desk?.undo();
+          else if (action === 'help') help();
           else if (action === 'focus' && screenId === 'game') openFocus();
           else if (action === 'sound' && ['game', 'result'].includes(screenId)) openQuiet();
           else if (['home', 'library', 'gallery', 'me'].includes(action)) go(action);
