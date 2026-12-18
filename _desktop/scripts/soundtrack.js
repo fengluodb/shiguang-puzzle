@@ -3,6 +3,22 @@
 const tracks = new Map(),
   recent = new Map(),
   pendingClips = new Map();
+// A single low frequency timer varies the envelope of each live ambience bus.
+let driftTimer;
+function breathe() {
+  clearTimeout(driftTimer);
+  if (!tracks.size || !data.calm.natural || data.calm.eco || document.hidden) return;
+  driftTimer = setTimeout(
+    () => {
+      for (const track of tracks.values()) {
+        const depth = 0.8 + 0.2 * Math.random();
+        fade(track.bus.gain, track.level * depth, 2.7);
+      }
+      breathe();
+    },
+    13000 + Math.random() * 17000,
+  );
+}
 let suspendTimer,
   lastSlide = 0;
 async function decode(index) {
@@ -55,22 +71,26 @@ function sync() {
   if (!ctx) return;
   clearTimeout(suspendTimer);
   if (audible && ctx.state !== 'running') ctx.resume().catch(() => {});
-  const q = data.quiet;
+  const q = data.calm.hush
+    ? { ...data.quiet, music: 0, ambience: 0, effects: Math.min(21, data.quiet.effects) }
+    : data.quiet;
   const levels = mixer.levels();
   const scale = Math.max(
     1,
     levels.reduce((sum, v) => sum + v / 100, 0),
   );
-  fade(out.gain, audible ? 1 : 0, 0.035);
+  const ending = app.classList.contains('afterglow');
+  fade(out.gain, audible ? (ending ? 0.55 : 1) : 0, audible ? 0.38 : 0.035);
   for (const k of Object.keys(buses)) fade(buses[k].gain, q[k] / 100);
   levels.forEach((value, index) => {
     let track = tracks.get(index);
     if (!audible || !q.ambience || !value) {
       if (track) {
         tracks.delete(index);
-        fade(track.bus.gain, 0, 0.075);
-        track.source.stop();
-        setTimeout(() => track.bus.disconnect(), 450);
+        fade(track.bus.gain, 0, audible ? 0.2 : 0.075);
+        if (!audible) track.source.stop();
+        else setTimeout(() => track.source.stop(), 720);
+        setTimeout(() => track.bus.disconnect(), audible ? 1250 : 450);
       }
       return;
     }
@@ -79,8 +99,10 @@ function sync() {
       track = { bus, source: landscape(index, bus) };
       tracks.set(index, track);
     }
-    fade(track.bus.gain, value / 100 / scale, 0.085);
+    track.level = value / 100 / scale;
+    fade(track.bus.gain, track.level, 0.18);
   });
+  breathe();
   if (score && (!audible || !q.music || score.key !== q.instrument)) {
     score.stop();
     score = null;

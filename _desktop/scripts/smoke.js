@@ -38,6 +38,7 @@
         document.querySelector('.poster').click();
         await wait(() => desk?.ready(), 'Resume');
         check(!modal.open, 'Intro on resume');
+        check(job.reference?.z === 1.5, 'Reference zoom lost');
         check(
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
@@ -109,6 +110,9 @@
       document.querySelector('[data-click="make"]').click();
       await wait(() => desk?.ready(), 'Portrait game');
       check(job.h.length > n * n, 'Portrait geometry');
+      await workspace.prepareColor(desk.photo);
+      desk.tidy('color', 0.2);
+      check(job.underlay === 0.2 && job.arrangement === 'color', 'Private layout');
       await album.invoke('export_png', {
         kind: 'card',
         encoded: original.toDataURL().split(',')[1],
@@ -121,6 +125,12 @@
       document.querySelector('.wide').click();
       await wait(() => desk?.ready(), 'Desk');
       const panel = document.getElementById('rightDock');
+      await workspace.prepareColor(desk.photo);
+      check(new Set(job.groups.map(workspace.rank('color', desk.photo))).size > 1, 'Builtin color');
+      studio.reference();
+      document.querySelector('[data-ref="in"]').click();
+      check(job.reference.z === 1.5, 'Reference zoom');
+      studio.reference();
       check(panel.clientWidth > 160 && $('field').clientHeight > 300, 'Desktop layout');
       await $('miniature').querySelector('img').decode();
       $('foldDock').click();

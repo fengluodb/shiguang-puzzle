@@ -12,10 +12,15 @@ const calm = (() => {
     finaleCtrl;
   const immersed = () => app.classList.contains('immersed');
   const busy = () => finished || drag || desk?.busy() || modal.open || !!$('pieceMenu');
-  const motion = () => !data.calm.eco && !reducedMotion.matches;
+  const motion = () => !data.calm.eco && !data.calm.hush && !reducedMotion.matches;
   const lights = ['晨光窗格', '雨窗微光', '林间午后', '炉火黄昏', '深夜台灯', '雪夜'];
   function init() {
     data.calm = {
+      lensScale: 2,
+      breakEvery: 0,
+      hush: false,
+      natural: true,
+      resumeGlow: true,
       light: -1,
       loupe: 'option',
       eco: false,
@@ -56,6 +61,7 @@ const calm = (() => {
     node.hidden = pick === -3;
     node.classList.toggle('static', !motion() || !!data.stillLight);
     node.classList.toggle('asleep', document.hidden || app.classList.contains('onBreak'));
+    workspace.transition();
     if (pick === -2 && !document.hidden)
       clock = setTimeout(light, 3600000 - (now.getMinutes() * 60 + now.getSeconds()) * 1000);
   }
@@ -70,6 +76,19 @@ const calm = (() => {
     ['hover', '悬停 0.4 秒'],
     ['off', '关闭'],
   ])}
+  ${select('lensScale', '放大倍数', [
+    [1.5, '1.5 ×'],
+    [2, '2 ×'],
+    [3, '3 ×'],
+  ])}
+  ${select('breakEvery', '休息提醒', [
+    [0, '关闭'],
+    [30, '30 分钟'],
+    [45, '45 分钟'],
+    [60, '60 分钟'],
+  ])}
+  ${toggle('hush', '极静模式', data.calm.hush)}${toggle('natural', '自然音量变化', data.calm.natural)}
+  ${toggle('resumeGlow', '续拼亮起上次位置', data.calm.resumeGlow)}
   ${toggle('dynamic', '动态光影', !data.stillLight)}${toggle('eco', '节能模式', data.calm.eco)}
   ${toggle('intro', '开局赏画', data.calm.intro)}${toggle('keepSound', '休息时保留声音', data.calm.keepSound)}</div>
   <small>节能或系统减少动态效果时，光影保持静止并跳过开场。</small>`;
@@ -82,9 +101,16 @@ const calm = (() => {
           if (k === 'dynamic') data.stillLight = !el.checked;
           else
             data.calm[k] =
-              el.type === 'checkbox' ? el.checked : k === 'light' ? Number(el.value) : el.value;
-          light();
-          save();
+              el.type === 'checkbox'
+                ? el.checked
+                : ['light', 'breakEvery', 'lensScale'].includes(k)
+                  ? Number(el.value)
+                  : el.value;
+          if (k === 'hush' || k === 'natural') workspace.hush();
+          else {
+            light();
+            save();
+          }
         }),
     );
   }
@@ -126,7 +152,10 @@ const calm = (() => {
     hideLens();
     clearTimeout(revealTimer);
     app.classList.remove('show-tools');
-    if (!active) app.classList.remove('pure');
+    if (!active) {
+      app.classList.remove('pure');
+      $('reference')?.classList.remove('restingRef');
+    }
     dock(false);
   }
   function pure() {
@@ -135,7 +164,7 @@ const calm = (() => {
     if (!immersed()) studio.immerse();
     onMode(true);
     app.classList.add('pure');
-    if ($('reference') && !$('reference').classList.contains('folded')) studio.reference();
+    if ($('reference') && !$('reference').hidden) $('reference').classList.add('restingRef');
     document.activeElement?.blur();
   }
   function reveal() {
@@ -265,11 +294,15 @@ const calm = (() => {
   function endFinale() {
     finaleCtrl?.abort();
     $('afterglow')?.remove();
-    app.classList.remove('afterglow');
+    if (app.classList.contains('afterglow')) {
+      app.classList.remove('afterglow');
+      sound.sync();
+    }
   }
   function finale() {
     finaleCtrl = new AbortController();
     app.classList.add('afterglow');
+    sound.sync();
     const bar = document.createElement('div');
     bar.id = 'afterglow';
     bar.innerHTML = '<span>今天，又拼好了一段美好的时光。</span><button>查看收藏</button>';

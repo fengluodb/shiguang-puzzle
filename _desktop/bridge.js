@@ -5,6 +5,7 @@ const desktopStorage = (() => {
   const names = ['shiguang-puzzle-v1', 'shiguang-photo-v1'];
   let pending = Promise.resolve();
   let error = null;
+  let queued;
 
   async function start() {
     try {
@@ -49,8 +50,18 @@ const desktopStorage = (() => {
       const index = names.indexOf(key);
       if (index < 0) throw Error('未知的存档类型');
       cache.set(key, value);
+      // Merge only writes still waiting in the queue. Media deletion remains ordered.
+      if (queued && queued.index === index && !discard.length && !queued.discard.length) {
+        queued.value = value;
+        return;
+      }
+      const request = { index, value, discard };
+      queued = request;
       pending = pending
-        .then(() => invoke('write_record', { index, value, discard }))
+        .then(() => {
+          if (queued === request) queued = null;
+          return invoke('write_record', request);
+        })
         .then(() => {
           error = null;
         })

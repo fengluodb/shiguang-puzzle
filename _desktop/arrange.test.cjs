@@ -44,3 +44,39 @@ for (const [columns, rows] of [
     },
   );
 }
+
+for (const mode of ['ring', 'grid', 'edge', 'color', 'scatter']) {
+  test(mode + ' preserves bundles and keeps loose pieces clear of a portrait underlay', () => {
+    const fixed = [
+      { ids: [0, 1], x: 0, y: 0 },
+      { ids: [2], bundle: 'clouds', x: 2, y: 1 },
+      { ids: [3], bundle: 'clouds', x: 2, y: 2 },
+      { ids: [4], locked: true, x: -6, y: -1 },
+    ];
+    const copy = structuredClone(fixed);
+    const loose = Array.from({ length: 55 }, (_, i) => ({ ids: [i + 5], x: 0, y: 0 }));
+    const rank = (g) =>
+      mode === 'edge'
+        ? Number(![0, 5].includes(g.ids[0] % 6) && g.ids[0] >= 6 && g.ids[0] < 54)
+        : -g.ids[0];
+    const cells = (groups) =>
+      groups.flatMap((g) =>
+        g.ids.map((i) => ({ x: g.x + (i % 6), y: g.y + Math.floor(i / 6), rank: rank(g) })),
+      );
+    const result = arrange([...fixed, ...loose], 6, 1.4, mode, rank, { x: 0, y: 0, w: 6, h: 10 });
+    assert.equal(result.length, loose.length);
+    assert.deepEqual(fixed, copy);
+    const placed = cells(fixed),
+      sorted = cells(loose).sort((a, b) => (Math.abs(a.y - b.y) < 1e-7 ? a.x - b.x : a.y - b.y));
+    for (const { x, y } of sorted) {
+      assert.ok(x < -4.4 || x > 3.4 || y < -6.4 || y > 5.4);
+      for (const p of placed) assert.ok(Math.max(Math.abs(x - p.x), Math.abs(y - p.y)) > 1.4);
+      placed.push({ x, y });
+    }
+    if (['edge', 'color'].includes(mode))
+      assert.deepEqual(
+        sorted.map((p) => p.rank),
+        loose.map(rank).sort((a, b) => a - b),
+      );
+  });
+}

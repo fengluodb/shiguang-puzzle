@@ -4,9 +4,10 @@ const macStudio = (() => {
   const scenes = [
     ['清晨阳光', 'oak', 2, false, 1.05],
     ['雨天书房', 'walnut', 1, false, 0.95],
-    ['午后花园', 'felt', 2, false, 1],
-    ['深夜独处', 'night', 1, true, 0.85],
-    ['冬日壁炉', 'linen', 3, false, 0.96],
+    ['森林午后', 'felt', 2, false, 1],
+    ['深夜独处', 'night', 4, true, 0.85],
+    ['冬日暖炉', 'linen', 3, false, 0.96],
+    ['海边假日', 'oak', 0, false, 1.06],
   ];
   function settings() {
     app.querySelector('.profile h1').textContent = '偏好设置';
@@ -222,8 +223,16 @@ const macStudio = (() => {
       const [, finish, scene, night, brightness] = scenes[i];
       data.room = -2;
       data.finish = finish;
-      Object.assign(data.quiet, { scene, night, layers: null });
-      data.calm.light = [0, 1, 2, 4, 3][i];
+      const [layers, instrument, music] = [
+        [[0, 0, 60, 0, 0, 0], 0, 16],
+        [[0, 84, 10, 0, 0, 0], 0, 9],
+        [[0, 0, 88, 0, 0, 0], 1, 12],
+        [[0, 0, 0, 0, 0, 0], 0, 9],
+        [[0, 0, 0, 72, 0, 22], 2, 0],
+        [[85, 0, 6, 0, 0, 0], 2, 7],
+      ][i];
+      Object.assign(data.quiet, { scene, night, layers, instrument, music });
+      data.calm.light = [0, 1, 2, 4, 3, 0][i];
       data.mac.brightness = brightness;
       sync();
     },

@@ -1,0 +1,305 @@
+/* Desktop workbench — only transient controls sit on the puzzle surface. */
+#oldLight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#field.marking {
+  cursor: crosshair !important;
+}
+#app.game.desk .tools {
+  width: 100%;
+  gap: 2px;
+}
+#app.game.desk .tools button {
+  flex: 1;
+  white-space: nowrap;
+}
+#app.desk.immersed .tools {
+  width: min(96vw, 900px);
+}
+#app.hushed :is(.summary, .progress, #instruction, #scrollGuide) {
+  visibility: hidden;
+}
+#marquee,
+.ref-crop i,
+.lastTile {
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #22644e,
+    inset 0 0 0 1px #ffffffe0;
+  background: #84d5b435;
+}
+.lastTile {
+  animation: rememberTile 2.2s both;
+  box-shadow:
+    inset 0 0 20px #ffde8c,
+    0 0 0 2px #ffe49e;
+}
+@keyframes rememberTile {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  25%,
+  68% {
+    opacity: 1;
+  }
+}
+#batchBar,
+#teaNote,
+#pinnedLens,
+#floatBin {
+  background: var(--paper);
+  color: var(--pine);
+  border: 1px solid var(--line);
+  box-shadow:
+    0 8px 28px #2132202e,
+    0 1px 4px #283f2914;
+  font-size: 13px;
+  z-index: 20;
+  border-radius: 17px;
+}
+#batchBar {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  padding: 5px 8px 5px 15px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#batchBar b {
+  padding-right: 7px;
+  border-right: 1px solid var(--line);
+}
+#batchBar :is(button),
+#boxActions button,
+.chapters button,
+.boxGrip button {
+  border-radius: 11px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+#batchBar button:enabled:hover,
+#boxActions button:hover,
+.chapters button:hover,
+.boxGrip button:hover,
+#binItems button:hover {
+  background: var(--mint);
+}
+#boxActions,
+.chapters {
+  display: flex;
+  gap: 5px;
+  color: var(--pine);
+  font-size: 13px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#boxActions button {
+  background: var(--bg);
+}
+#boxActions svg,
+#batchBar svg,
+.boxGrip svg,
+#floatBin .corner svg {
+  width: 17px;
+  height: 17px;
+}
+#boxActions #deleteBox {
+  color: #9b6652;
+}
+.chapters [aria-pressed='true'] {
+  background: var(--mint);
+}
+#teaNote {
+  position: fixed;
+  bottom: 85px;
+  right: 32px;
+  padding: 14px 21px;
+}
+#pinnedLens,
+#floatBin {
+  position: fixed;
+  padding: 6px;
+  touch-action: none;
+}
+#app.pure :is(#floatBin, #pinnedLens, #reference.restingRef) {
+  display: none;
+}
+#floatBin.short {
+  height: 53px !important;
+}
+#floatBin.short :is(#binItems, .corner) {
+  display: none;
+}
+.boxGrip {
+  display: flex;
+  align-items: center;
+  cursor: move;
+  height: 38px;
+  gap: 3px;
+  padding: 0 5px;
+}
+.boxGrip b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.boxGrip button:first-of-type {
+  margin-left: auto;
+}
+.boxGrip button {
+  padding: 6px;
+}
+#binItems {
+  height: calc(100% - 50px);
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(57px, 1fr));
+  gap: 5px;
+  align-content: start;
+  padding: 8px;
+  background: var(--bg);
+  border-radius: 12px;
+}
+#binItems:only-child {
+  display: block;
+}
+#binItems button {
+  border-radius: 8px;
+}
+#binItems canvas,
+#pinnedLens canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 12px;
+}
+#pinnedLens canvas {
+  background: var(--bg);
+}
+#floatBin .corner {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+  padding: 4px;
+}
+#reference .ref-crop {
+  position: relative;
+  aspect-ratio: var(--ratio, 1);
+}
+#reference .ref-crop img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+#reference button {
+  min-width: 29px;
+}
+#reference .ref-controls {
+  gap: 1px;
+}
+#reference .ref-head {
+  cursor: move;
+}
+dialog.deskLayouts {
+  width: min(500px, 92vw);
+  padding: 24px 27px;
+}
+.deskLayouts h3 {
+  font-size: 15px;
+  margin: 20px 0 9px;
+}
+.deskLayouts p {
+  margin: 14px 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.layoutGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 19px;
+}
+.layoutGrid button {
+  display: grid;
+  text-align: left;
+  align-items: center;
+  grid-template-columns: 32px 1fr;
+  border: 1px solid var(--line);
+  padding: 13px;
+  background: var(--bg);
+  border-radius: 14px;
+}
+.layoutGrid svg {
+  grid-row: 1/3;
+  color: var(--pine);
+  width: 22px;
+  height: 22px;
+}
+.layoutGrid b {
+  font-size: 14px;
+}
+.layoutGrid small {
+  margin-top: 4px;
+  color: var(--sub);
+  font-size: 12px;
+}
+.layoutGrid button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--pine);
+  color: var(--pine);
+}
+.layoutGrid button:last-child {
+  grid-column: 1/-1;
+}
+.deskLayouts .segments {
+  display: flex;
+  gap: 5px;
+}
+.deskLayouts .segments button {
+  flex: 1;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+.deskLayouts .segments [aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+}
+.preferencesMac .presetList:first-of-type {
+  gap: 4px;
+}
+#modal.preferencesMac {
+  width: min(570px, 92vw);
+  max-height: 92dvh;
+}
+#modal.preferencesMac .calmOptions {
+  row-gap: 11px;
+}
+@media (max-height: 680px) {
+  .layoutGrid button {
+    padding: 9px;
+  }
+  #modal.mixMac {
+    padding: 17px 24px;
+  }
+  .mixMac .mix label {
+    min-height: 33px;
+  }
+  .mixMac .stems {
+    margin: 4px 0;
+  }
+}

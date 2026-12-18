@@ -18,6 +18,7 @@ const mixer = (() => {
    <div class="score">${['轻钢琴', '木吉他', '长音', '柔噪声'].map((name, i) => `<button data-score="${i}">${name}</button>`).join('')}</div>
    ${row('music', '背景音乐', q.music)}${row('effects', '拼图音效', q.effects)}</div>
    <div class="row preference">夜间暖光<button id="pref-night" aria-label="夜间暖光" class="toggle" role="switch"></button></div>
+   <div class="row preference">极静模式<button id="hush" aria-label="极静模式" class="toggle" role="switch"></button></div>
    <div id="mixBank"></div>`,
     );
     modal.className = 'quiet mixMac';
@@ -26,7 +27,9 @@ const mixer = (() => {
       $('silence').innerHTML = ic(data.mute ? 'off' : 'on') + (data.mute ? '恢复声音' : '全部静音');
       $('silence').setAttribute('aria-pressed', data.mute);
       $('autoScene').setAttribute('aria-pressed', !q.layers && q.scene < 0);
-      modal.classList.toggle('silent', data.mute);
+      modal.classList.toggle('silent', data.mute || data.calm.hush);
+      $('hush').classList.toggle('yes', data.calm.hush);
+      $('hush').setAttribute('aria-checked', data.calm.hush);
       night.classList.toggle('yes', q.night);
       night.setAttribute('aria-checked', q.night);
       modal
@@ -57,6 +60,11 @@ const mixer = (() => {
         if (k === 'effects') sound.feedback(false, false);
       };
     });
+    $('hush').onclick = () => {
+      data.calm.hush = !data.calm.hush;
+      workspace.hush();
+      refresh();
+    };
     $('silence').onclick = () => {
       toggleAudio();
       refresh();

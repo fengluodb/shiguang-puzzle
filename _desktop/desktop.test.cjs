@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
+
 const { chromium } = require('playwright');
 let browser;
 test.after(async () => browser?.close());
@@ -51,7 +51,18 @@ async function openDesktop(t, width = 1160, height = 760) {
       },
     };
   });
-  await p.goto(pathToFileURL(path.join(__dirname, 'web/index.html')).href, {
+  // A single offline origin matches WebKit's tauri://localhost and permits
+  // pixel reads. Never fall through to DNS or a live server.
+  await p.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.origin !== 'https://desktop.test' ||
+      !/^\/(?:thumbs\/|audio\/)?[a-z0-9.-]+$/i.test(url.pathname)
+    )
+      return route.abort();
+    return route.fulfill({ path: path.join(__dirname, 'web', url.pathname) });
+  });
+  await p.goto('https://desktop.test/index.html', {
     waitUntil: 'domcontentloaded',
   });
   await p.waitForSelector('#welcome');
@@ -308,6 +319,8 @@ test('Private photos, portrait crop, independent saves, favorites and recovery',
   await p.click('#framed');
   await p.click('#playFilm');
   await p.waitForSelector('#filmCanvas');
+  await p.locator('.chapters button').nth(3).click();
+  assert.ok(await p.evaluate(() => Number($('seekFilm').value) > 0));
   await p.keyboard.press('Escape');
   await click(p, 'souvenir');
   await p.fill('#cardNote', '窗前的山');
@@ -466,6 +479,10 @@ test('Fresh-only skippable intro, pause, local light, low-power stillness and id
   const pt = await point(p);
   await p.mouse.move(pt.x, pt.y);
   await p.waitForSelector('#lens');
+  await p.evaluate(() => {
+    window.paints = 0;
+  });
+  await p.waitForTimeout(250);
   await shot(p, 'lens4');
   assert.ok(await p.evaluate(() => $('sunlight').getAnimations({ subtree: true }).length > 0));
   assert.equal(await p.evaluate(() => window.paints), 0);
@@ -490,7 +507,7 @@ test('Concurrent audio layers, music, mute and saved mix controls', async (t) =>
       const source = original.call(this),
         start = source.start.bind(source);
       source.start = (...args) => {
-        if (source.loop) window.loops++;
+        if (source.loop && source.buffer.duration === 4) window.loops++;
         return start(...args);
       };
       return source;
@@ -509,7 +526,7 @@ test('Concurrent audio layers, music, mute and saved mix controls', async (t) =>
   await slider(1, 65);
   await slider(3, 22);
   const loops = await p.evaluate(() => window.loops);
-  assert.equal(loops, 7); // 2 sea beds, 3 rain beds, 2 fire beds on file://
+  assert.equal(loops, 7); // 2 sea beds, 3 rain beds, 2 fire beds, independent of asynchronous field recordings
   await slider(1, 36);
   assert.equal(await p.evaluate(() => window.loops), loops);
   for (let i of [3, 2, 0, 1]) await p.click('[data-score="' + i + '"]');
@@ -585,4 +602,192 @@ test('Locked assemblies survive tidying and undo, including after save', async (
     (await snapshot()).some((g) => g.locked),
     false,
   );
+});
+async function selectPair(p) {
+  const pts = await p.evaluate(() => {
+    const c = desk.view(),
+      r = $('field').getBoundingClientRect();
+    return job.groups
+      .filter((g) => g.ids.length === 1 && onTable(g))
+      .map((g) => {
+        const i = g.ids[0];
+        return {
+          x: r.left + r.width / 2 + (g.x + (i % n) + 0.5 - c.x) * c.z,
+          y: r.top + r.height / 2 + (g.y + Math.floor(i / n) + 0.5 - c.y) * c.z,
+        };
+      })
+      .sort((a, b) => b.y - a.y)
+      .slice(0, 2)
+      .sort((a, b) => a.x - b.x);
+  });
+  await p.keyboard.down('Shift');
+  for (const q of pts) await p.mouse.click(q.x, q.y);
+  await p.keyboard.up('Shift');
+  await p.waitForSelector('#batchBar');
+  assert.equal(await p.textContent('#batchBar b'), '2 片');
+  return pts;
+}
+test('Workbench selects, moves, bundles and stashes without changing puzzle topology', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  const rect = await p.locator('#field').boundingBox();
+  await p.click('#markTool');
+  await p.mouse.move(rect.x + 3, rect.y + 3);
+  await p.mouse.down();
+  await p.mouse.move(rect.x + rect.width - 5, rect.y + rect.height - 5, { steps: 5 });
+  await p.mouse.up();
+  assert.equal(await p.textContent('#batchBar b'), '36 片');
+  await p.keyboard.press('Escape');
+  const [pt] = await selectPair(p);
+  await p.click('#bindGroup');
+  const state = () => p.evaluate(() => job.groups.filter((g) => g.bundle));
+  const before = await state();
+  assert.equal(before.length, 2);
+  await p.mouse.move(pt.x, pt.y);
+  await p.mouse.down();
+  await p.mouse.move(pt.x + 12, pt.y - 62, { steps: 6 });
+  await p.mouse.up();
+  const after = await state();
+  assert.ok(after[0].y < before[0].y);
+  assert.ok(Math.abs(after[0].x - before[0].x - after[1].x + before[1].x) < 1e-9);
+  assert.equal(await p.evaluate(() => job.film.steps.length), 0);
+  await shot(p, 'batch5');
+  await p.keyboard.press('Meta+z');
+  assert.deepEqual(await state(), before);
+  await p.mouse.click(pt.x, pt.y);
+  await p.click('#bindGroup');
+  assert.equal((await state()).length, 0);
+  await selectPair(p);
+  await p.click('#batchStash');
+  assert.equal(await p.locator('#shelfItems button').count(), 2);
+  await p.keyboard.press('Meta+z');
+  assert.equal(await p.locator('#shelfItems button').count(), 0);
+});
+test('Custom bins keep selected pieces through rename, floating view, deletion and undo', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await selectPair(p);
+  await p.click('#batchBox');
+  await p.click('#addBox');
+  await p.fill('#boxForm input', '海风');
+  await p.click('#boxForm button');
+  assert.equal(await p.evaluate(() => job.groups.filter((g) => inBox(g) === 2).length), 2);
+  await p.click('#tool-box');
+  await p.locator('#sources button').last().click();
+  await p.click('#renameBox');
+  await p.fill('#boxForm input', '蓝色海湾');
+  await p.click('#boxForm button');
+  await p.click('#floatBox');
+  assert.equal(await p.textContent('#floatBin b'), '蓝色海湾 · 2');
+  await p.locator('#floatBin .boxGrip button').nth(1).click();
+  assert.equal(await p.isVisible('#binItems'), false);
+  await p.locator('#floatBin .boxGrip button').nth(1).click();
+  await shot(p, 'bin5');
+  await p.locator('#binItems button').first().click();
+  assert.equal(await p.locator('#binItems button').count(), 1);
+  await p.locator('#floatBin .boxGrip button').first().click();
+  await p.click('#deleteBox');
+  await p.click('#removeBin');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('#shelfItems button').count(), 1);
+  await p.keyboard.press('Meta+z');
+  assert.equal(await p.evaluate(() => job.boxes[1]), '蓝色海湾');
+  assert.equal(await p.textContent('#floatBin b'), '蓝色海湾 · 1');
+  assert.equal(await p.evaluate(() => job.groups.filter((g) => inBox(g) === 2).length), 1);
+});
+test('Reference crop, pinned detail, underlay, independent atmosphere and old jobs', async (t) => {
+  const p = await openDesktop(t, 1000, 700);
+  await start(p, true);
+  await p.click('#layouts');
+  await p.click('[data-layout=color]');
+  await p.click('[data-floor="20"]');
+  await shot(p, 'layouts5');
+  await p.click('#applyLayout');
+  await p.waitForFunction(() => job.arrangement === 'color');
+  assert.ok(
+    await p.evaluate(() => new Set(job.groups.map(workspace.rank('color', desk.photo))).size > 1),
+  );
+  assert.deepEqual(await p.evaluate(() => [job.arrangement, job.underlay]), ['color', 0.2]);
+  const pt = await point(p);
+  await p.mouse.move(pt.x, pt.y);
+  await p.keyboard.down('Alt');
+  await p.waitForSelector('#lens');
+  await p.keyboard.press('l');
+  await p.keyboard.up('Alt');
+  await p.waitForSelector('#pinnedLens');
+  await p.click('#pinnedLens button');
+  await p.click('#tool-eye');
+  await p.click('[data-ref=area]');
+  const box = await p.locator('.ref-crop').boundingBox();
+  await p.mouse.move(box.x + 40, box.y + 30);
+  await p.mouse.down();
+  await p.mouse.move(box.x + 130, box.y + 110, { steps: 4 });
+  await p.mouse.up();
+  await p.click('[data-ref=fade]');
+  const saved = await p.evaluate(() => ({ ...job.reference }));
+  assert.ok(saved.z > 2);
+  assert.equal(saved.opacity, 0.72);
+  await shot(p, 'ref5');
+  await p.click('#pureMode');
+  assert.equal(await p.isVisible('#reference'), false);
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#reference');
+  await p.evaluate(() => {
+    openQuiet();
+  });
+  await p.click('#hush');
+  await p.keyboard.press('Escape');
+  await p.evaluate(async () => {
+    data.calm.light = 2;
+    data.quiet.layers = [55, 20, 0, 0, 0, 0];
+    save();
+    const k = key();
+    go('home');
+    id = 2;
+    free = true;
+    n = 4;
+    play(true);
+    window.savedKey = k;
+  });
+  await p.waitForFunction(() => desk.ready());
+  await p.evaluate(async () => {
+    data.calm.light = 0;
+    data.calm.hush = false;
+    data.quiet.layers = null;
+    save();
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#welcome');
+  await p.evaluate(() => {
+    id = 0;
+    free = true;
+    n = 6;
+    play();
+  });
+  await p.waitForFunction(() => desk?.ready());
+  assert.deepEqual(
+    await p.evaluate(() => [
+      job.reference,
+      data.calm.light,
+      data.calm.hush,
+      data.quiet.layers,
+      job.underlay,
+    ]),
+    [saved, 2, true, [55, 20, 0, 0, 0, 0], 0.2],
+  );
+  await p.dblclick('.ref-crop');
+  assert.equal(await p.evaluate(() => job.reference.z), 1);
+  const legacy = await p.evaluate(() => {
+    go('home');
+    delete job.workspace;
+    delete job.reference;
+    delete job.underlay;
+    const ids = JSON.stringify(job.groups);
+    play();
+    return ids;
+  });
+  await p.waitForFunction(() => desk?.ready());
+  assert.equal(await p.evaluate(() => JSON.stringify(job.groups)), legacy);
 });
