@@ -160,7 +160,9 @@ fn main() {
                 });
             #[cfg(feature = "smoke-test")]
             let view = view
-                .visible(false)
+                // A hosted Mac has its own session. Keep WebKit active there even
+                // when the runner throttles hidden windows and animation frames.
+                .visible(std::env::var_os("SHIGUANG_TEST_WINDOW").is_some())
                 .initialization_script(include_str!("../scripts/smoke.js"));
             view.build()?;
             Ok(())

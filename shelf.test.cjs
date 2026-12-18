@@ -56,10 +56,15 @@ test(
     const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
     async function drag(a, b, cancel = false) {
       await send('touchStart', [a]);
-      for (let i = 1; i <= 7; i++)
+      // Pace synthetic moves like a finger, and stop at the destination before
+      // lifting. A burst of CDP moves can become a fling that consumes the next tap.
+      for (let i = 1; i <= 7; i++) {
+        await p.waitForTimeout(25);
         await send('touchMove', [
           { x: a.x + ((b.x - a.x) * i) / 7, y: a.y + ((b.y - a.y) * i) / 7 },
         ]);
+      }
+      await p.waitForTimeout(160);
       await send(cancel ? 'touchCancel' : 'touchEnd', []);
     }
     const count = () => p.evaluate(() => Object.keys(job.stash).length);
@@ -79,11 +84,28 @@ test(
         job.groups.some((g) => g.ids.includes(0) && g.ids.includes(1) && !inBox(g)),
       ),
     );
-    // A touch tap can resolve before Chrome dispatches its compatibility click.
-    // Wait for the pair to reappear, then independently verify the saved count.
+    // Check the rendered pair and the persisted piece count independently.
     const assembly = p.locator('#shelfItems [data-size="2"]');
+    // Leave time to move from the middle of the board to the toolbar.
+    await p.waitForTimeout(450);
+    await p.evaluate(() => {
+      window.undoTrace = [];
+      for (const type of ['pointerdown', 'pointerup', 'click'])
+        document.addEventListener(
+          type,
+          (event) => {
+            window.undoTrace.push([type, event.target.closest('button')?.id, desk.busy()]);
+          },
+          { capture: true, once: true },
+        );
+    });
     await tap('#tool-undo');
-    await assembly.waitFor({ state: 'visible', timeout: 3000 });
+    try {
+      await assembly.waitFor({ state: 'visible', timeout: 3000 });
+    } catch (error) {
+      const state = await p.evaluate(() => [window.undoTrace, $('instruction').textContent]);
+      throw new Error('Undo did not restore the pair: ' + JSON.stringify(state), { cause: error });
+    }
     assert.equal(await count(), 21);
     await assembly.tap();
     await assembly.waitFor({ state: 'detached', timeout: 3000 });

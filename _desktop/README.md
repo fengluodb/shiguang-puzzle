@@ -29,7 +29,7 @@ cargo test --locked --release
 cargo run --locked --release
 ```
 
-`smoke.sh` 使用独立的临时存档启动两次隐藏窗口，检查 WebKit 中的图片、音频解码、自由拼合、重启恢复、轻松模式完成与日记。正式包不含测试入口。
+`smoke.sh` 使用独立的临时存档启动两次隐藏窗口，检查 WebKit 中的图片、音频解码、自由拼合、重启恢复、轻松模式完成与日记。GitHub 的 macOS 运行器设置 `SHIGUANG_TEST_WINDOW=1` 显示测试窗口，避免隐藏窗口暂停动画。正式包不含测试入口。
 
 在目标架构的 Mac 上创建本地签名的应用及 DMG。
 

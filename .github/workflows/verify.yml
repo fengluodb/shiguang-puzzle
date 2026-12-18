@@ -82,10 +82,15 @@ jobs:
             ~/.cargo/git
             _desktop/target/release
           key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ env.compiler }}-${{ hashFiles('_desktop/Cargo.lock') }}
-      - name: Check saves and two offline WebKit launches
+      - name: Compile locked dependencies and check saves
         run: |
           cargo test --locked --release
-          ./scripts/smoke.sh
+          cargo build --locked --release --features smoke-test
+      - name: Check two offline WebKit launches
+        timeout-minutes: 3
+        env:
+          SHIGUANG_TEST_WINDOW: '1'
+        run: ./scripts/smoke.sh
       - name: Build and verify ad hoc signed DMG
         run: |
           python3 -m venv "$RUNNER_TEMP/dmg"
