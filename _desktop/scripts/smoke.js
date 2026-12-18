@@ -48,6 +48,8 @@
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
         );
+        check(app.classList.contains('pure'), 'Restore pure mode');
+        studio.leave();
         setRegion(-1);
         go('home');
         id = 5;
@@ -150,7 +152,18 @@
       studio.reference();
       check(panel.clientWidth > 160 && $('field').clientHeight > 300, 'Desktop layout');
       await $('miniature').querySelector('img').decode();
+      const stable = JSON.stringify(desk.view());
+      $('field').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ', bubbles: true }),
+      );
+      check(desk.view().z > JSON.parse(stable).z, 'Temporary close-up');
+      $('field').dispatchEvent(
+        new KeyboardEvent('keyup', { key: 'q', code: 'KeyQ', bubbles: true }),
+      );
+      check(JSON.stringify(desk.view()) === stable, 'Release close-up');
       $('foldDock').click();
+      await sleep(90);
+      check(JSON.stringify(desk.view()) === stable, 'Camera changed on collapse');
       check(!panel.clientWidth, 'Collapse reference');
       $('foldDock').click();
       check(panel.clientWidth && !$('shelfPanel').hidden, 'Restore shelf');
@@ -203,6 +216,8 @@
       document.querySelector('#tool-bulb').click();
       document.querySelector('[data-help="2"]').click();
       check(job.groups.length === 35 && job.zone.index === 3, 'Free join');
+      $('pureMode').click();
+      save();
       await desktopStorage.flushed();
       check(!errors.length, errors.join('; '));
       return report(

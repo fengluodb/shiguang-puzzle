@@ -747,7 +747,7 @@ test('Reference crop, pinned detail, underlay, independent atmosphere and old jo
   assert.equal(saved.opacity, 0.72);
   await shot(p, 'ref5');
   await p.click('#pureMode');
-  assert.equal(await p.isVisible('#reference'), false);
+  assert.equal(await p.isVisible('#reference'), true);
   await p.keyboard.press('Escape');
   await p.waitForSelector('#reference');
   await p.evaluate(() => {
@@ -973,6 +973,7 @@ if (process.env.LEGACY_DESKTOP)
     ['0.4', '沉浸时光'],
     ['0.5', '自在拼图桌'],
     ['0.6', '窗边慢时光'],
+    ['0.7', '我的生活角落'],
   ]) {
     test('Upgrade V' + version + ' with two saves and a private portrait', async (t) => {
       let desktopDir = path.join(process.env.LEGACY_DESKTOP, version, '_desktop');
@@ -1011,7 +1012,7 @@ if (process.env.LEGACY_DESKTOP)
       desktopDir = __dirname;
       await p.reload({ waitUntil: 'domcontentloaded' });
       await p.waitForSelector('#welcome');
-      assert.match(await p.title(), /我的生活角落/);
+      assert.match(await p.title(), /静心拾光/);
       assert.deepEqual(
         await p.evaluate(() => [
           Object.keys(data.jobs).length,
@@ -1483,4 +1484,263 @@ test('Decor upgrade hides old props once without resetting the mat or layout', a
   assert.equal(await p.locator('.stageProps .cat').count(), 1);
   assert.equal(await p.locator('.stageProps .book').count(), 0);
   assert.deepEqual(await p.evaluate(() => spaces.current().positions.plant), [13, 22]);
+});
+
+test('Still desk holds centre and cell size on resize, Q, toolbar, undo and resume in pure mode', async (t) => {
+  const p = await openDesktop(t, 1320, 850);
+  await start(p, true);
+  const camera = () => p.evaluate(() => desk.view());
+  const settle = () =>
+    p.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  await p.evaluate(() => {
+    desk.tidy();
+    desk.zoom(1.35);
+  });
+  const r = await p.locator('#field').boundingBox();
+  const x = Math.round(r.x + r.width * 0.4),
+    y = Math.round(r.y + r.height * 0.53);
+  await p.mouse.move(x, y);
+  await p.mouse.down({ button: 'middle' });
+  await p.mouse.move(x + 38, y + 21);
+  await p.mouse.up({ button: 'middle' });
+  const before = await camera();
+  await p.keyboard.down('q');
+  const enlarged = await camera();
+  const world = (v) => [
+    v.x + (x + 38 - r.x - r.width / 2) / v.z,
+    v.y + (y + 21 - r.y - r.height / 2) / v.z,
+  ];
+  assert.ok(enlarged.z > before.z * 1.8);
+  assert.ok(world(enlarged).every((u, i) => Math.abs(u - world(before)[i]) < 0.001));
+  await p.keyboard.up('q');
+  assert.deepEqual(await camera(), before);
+  await p.keyboard.press('Meta+z');
+  assert.deepEqual(await camera(), before);
+  await p.click('#foldDock');
+  await settle();
+  assert.deepEqual(await camera(), before);
+  await p.setViewportSize({ width: 1090, height: 720 });
+  await settle();
+  assert.deepEqual(await camera(), before);
+  await p.click('#tool-eye');
+  await p.click('[data-ref=in]');
+  await p.click('#pureMode');
+  await settle();
+  assert.deepEqual(await camera(), before);
+  assert.equal(await p.isVisible('#reference'), true);
+  await p.mouse.move(565, 356);
+  await shot(p, 'pure8');
+  await p.evaluate(async () => {
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.click('.poster');
+  await p.waitForFunction(() => desk?.ready());
+  await settle();
+  assert.deepEqual(await camera(), before);
+  assert.deepEqual(
+    await p.evaluate(() => [app.classList.contains('pure'), job.reference.z, job.reference.open]),
+    [true, 1.5, true],
+  );
+  await p.keyboard.press('Escape');
+  await settle();
+  assert.equal(await p.isVisible('.top'), true);
+  assert.deepEqual(await camera(), before);
+  await p.keyboard.press('f');
+  await p.evaluate(async () => {
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await p.click('.poster');
+  await p.waitForFunction(() => desk?.ready());
+  assert.deepEqual(
+    await p.evaluate(() => [app.classList.contains('immersed'), app.classList.contains('pure')]),
+    [true, false],
+  );
+});
+test('Still desk delays edge pan, preserves grip, and cancels held drags without undo', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await p.evaluate(() => {
+    data.calm.eco = false;
+    data.calm.intro = false;
+    data.calm.hush = false;
+    data.calm.light = 0;
+    calm.light();
+  });
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.keyboard.press('Shift+f');
+  await p.waitForSelector('.pure');
+  const state = () => p.evaluate(() => [desk.view(), job.groups, $('tool-undo').disabled]);
+  const before = await state(),
+    pt = await point(p);
+  const r = await p.locator('#field').boundingBox();
+  await p.mouse.move(pt.x, pt.y);
+  await p.mouse.down();
+  await p.mouse.move(r.x + r.width - 3, r.y + r.height / 2, { steps: 4 });
+  const held = await state();
+  assert.deepEqual(held[0], before[0]);
+  assert.equal(
+    await p.evaluate(() => getComputedStyle($('sunlight').firstElementChild).animationPlayState),
+    'paused',
+  );
+  await p.waitForFunction((x) => desk.view().x > x + 0.08, before[0].x);
+  const moved = await state();
+  assert.ok(Math.abs(held[1].at(-1).x - held[0].x - (moved[1].at(-1).x - moved[0].x)) < 1e-6);
+  assert.equal(await p.isVisible('#rightDock'), false);
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  assert.deepEqual(await state(), before);
+  assert.equal(
+    await p.evaluate(
+      () => app.classList.contains('pure') && !app.classList.contains('movingPieces'),
+    ),
+    true,
+  );
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.top');
+});
+test('Still desk resolves overlapping shapes, directional joins and exact undo', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  const fixture = await p.evaluate(() => {
+    for (const g of job.groups) {
+      const i = g.ids[0];
+      g.x = (i % n) * 0.55 - 4;
+      g.y = Math.floor(i / n) * 0.55 - 4;
+    }
+    const piece = (i) => job.groups.find((g) => g.ids[0] === i);
+    const put = (i, x, y) => Object.assign(piece(i), { x, y });
+    put(0, -1.3, 0);
+    put(1, 0.1, 0);
+    put(6, -0.09, 0);
+    const a = put(34, -4, -5),
+      b = put(35, -5, -5);
+    for (const g of [a, b]) {
+      job.groups.splice(job.groups.indexOf(g), 1);
+      job.groups.push(g);
+    }
+    desk.fit();
+    const r = $('field').getBoundingClientRect(),
+      v = desk.view();
+    const pt = (x, y) => [
+      r.x + r.width / 2 + (x - v.x) * v.z,
+      r.y + r.height / 2 + (y - v.y) * v.z,
+    ];
+    return { stack: pt(0.5, 0.5), start: pt(-0.8, 0.5), end: pt(0.5, 0.5), groups: job.groups };
+  });
+  await p.mouse.move(...fixture.stack);
+  await p.keyboard.press('r');
+  assert.equal(await p.locator('#pieceFan button').nth(1).getAttribute('data-piece-id'), '34');
+  await p.locator('#pieceFan button').nth(1).click();
+  assert.equal(await p.evaluate(() => desk.selected().ids[0]), 34);
+  await p.evaluate(() => {
+    for (const g of job.groups.filter((g) => g.ids[0] >= 34)) g.y -= 2;
+    desk.restyle();
+  });
+  const snapshot = await p.evaluate(() => job.groups);
+  await p.mouse.move(...fixture.start);
+  await p.mouse.down();
+  await p.mouse.move(...fixture.end, { steps: 8 });
+  await p.waitForTimeout(145);
+  await p.mouse.up();
+  const joined = await p.evaluate(() => job.groups.find((g) => g.ids.includes(0)));
+  assert.equal(joined.x, 0.1);
+  assert.ok(joined.ids.includes(1));
+  await p.keyboard.press('Meta+z');
+  assert.deepEqual(await p.evaluate(() => job.groups), snapshot);
+});
+test('Still desk soft lighting, rest by click and independent ambient controls', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await p.click('[data-click="customize"]');
+  const soft = p.locator('[data-calm="softLight"]');
+  assert.equal(await soft.isChecked(), true);
+  await soft.uncheck();
+  assert.equal(await p.evaluate(() => $('sunlight').classList.contains('softLight')), false);
+  await soft.check();
+  await p.selectOption('[data-calm="light"]', '-3');
+  assert.equal(await p.isVisible('#sunlight'), false);
+  await p.selectOption('[data-calm="light"]', '0');
+  await p.keyboard.press('Escape');
+  const original = await p.evaluate(() => [job.groups, desk.view(), data.quiet]);
+  await p.keyboard.press('p');
+  await p.waitForSelector('#resumeDesk');
+  await shot(p, 'pause8');
+  await p.click('dialog.restMac h2');
+  await p.waitForFunction(() => !modal.open && !app.classList.contains('onBreak'));
+  assert.deepEqual(await p.evaluate(() => [job.groups, desk.view(), data.quiet]), original);
+});
+
+test('Still desk paints resized canvases before display and does not move after a shaky click', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  const pt = await point(p);
+  const positions = () =>
+    p.evaluate(() => job.groups.map((g) => [g.ids[0], g.x, g.y]).sort((a, b) => a[0] - b[0]));
+  const before = await positions();
+  await p.mouse.move(pt.x, pt.y);
+  await p.mouse.down();
+  await p.mouse.move(pt.x + 2, pt.y + 2);
+  await p.mouse.up();
+  assert.deepEqual(await positions(), before);
+  await p.evaluate(() => {
+    const field = $('field'),
+      ctx = field.getContext('2d');
+    window.resizeChecks = [];
+    const observer = new ResizeObserver(() => {
+      const pixels = ctx.getImageData(0, 0, field.width, field.height).data;
+      let visible = false;
+      for (let i = 3; i < pixels.length; i += 4 * 17)
+        if (pixels[i]) {
+          visible = true;
+          break;
+        }
+      window.resizeChecks.push([field.width, visible]);
+    });
+    observer.observe(field);
+    window.testResizeObserver = observer;
+  });
+  await p.waitForFunction(() => resizeChecks.length);
+  await p.keyboard.press('Shift+f');
+  await p.waitForFunction(() => resizeChecks.some(([w]) => w > resizeChecks[0][0]));
+  await shot(p, 'quiet8');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => resizeChecks.length >= 3);
+  assert.ok(await p.evaluate(() => resizeChecks.every(([, painted]) => painted)));
+  await p.evaluate(() => testResizeObserver.disconnect());
+});
+test('Still desk keeps the same guided crop and lets the completed piece stay on view', async (t) => {
+  const p = await openDesktop(t, 1160, 760);
+  await start(p, false);
+  await p.click('#zoom');
+  const before = await p.evaluate(() => job.camera);
+  await p.setViewportSize({ width: 940, height: 670 });
+  await p.keyboard.press('Shift+f');
+  await p.waitForSelector('.pure');
+  await p.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+  const pos = await p.evaluate(() => job.camera);
+  assert.equal(pos.scale, before.scale);
+  assert.ok(Math.abs(pos.x - before.x) < 0.002 && Math.abs(pos.y - before.y) < 0.002);
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => {
+    for (const i of job.order) place(i, i);
+  });
+  await p.waitForSelector('.afterglow.admiring #framed');
+  await p.mouse.move(300, 300);
+  await p.waitForSelector('#afterglow.awake');
+  await p.waitForSelector('#afterglow:not(.awake)', { state: 'attached', timeout: 9000 });
+  assert.equal(await p.isVisible('.admiring #framed'), true);
+  await shot(p, 'art8');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.dedication');
 });

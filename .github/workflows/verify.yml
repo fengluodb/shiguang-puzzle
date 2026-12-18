@@ -49,15 +49,18 @@ jobs:
       - name: Verify desktop layout invariants
         if: matrix.suite == 'desktop'
         run: node --test _desktop/arrange.test.cjs
-      - name: Exercise click pickup, finder, idle rendering, scenes, album and frame exports
+      - name: Exercise steady camera, drag cancellation, pure mode, idle rendering and album
         if: matrix.suite == 'desktop'
         env:
           SHOTS: ${{ runner.temp }}/desktop-shots
         run: |
           node _desktop/scripts/prepare.cjs
+          find _desktop/web -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/desktop-assets.sha256"
+          node _desktop/scripts/prepare.cjs > /dev/null
+          sha256sum --check --quiet "$RUNNER_TEMP/desktop-assets.sha256"
           for script in _desktop/web/*.js; do node --check "$script"; done
           node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr _desktop/desktop.test.cjs
-      - name: Reopen actual V0.4, V0.5 and V0.6 saves in the current desktop build
+      - name: Reopen actual V0.4, V0.5, V0.6 and V0.7 saves in the current desktop build
         if: matrix.suite == 'desktop'
         run: bash _desktop/scripts/compat.sh
       - name: Save desktop test screenshots for failure analysis
@@ -111,7 +114,7 @@ jobs:
         run: |
           cargo test --locked --release
           cargo build --locked --release --features smoke-test
-      - name: Verify portrait filters, frame PNG dimensions and restart in WebKit
+      - name: Verify WebKit viewport, pure-mode restart, portrait photos and frame export
         timeout-minutes: 3
         env:
           SHIGUANG_TEST_WINDOW: '1'
@@ -157,6 +160,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          test -f "Shiguang-Puzzle-${GITHUB_REF_NAME#desktop-v}-macOS-arm64.dmg"
           sha256sum -c *.dmg.sha256
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "拾光拼图 ${GITHUB_REF_NAME#desktop-} · macOS" \

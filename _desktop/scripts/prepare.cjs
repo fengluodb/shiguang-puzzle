@@ -46,16 +46,10 @@ for (const name of scripts) {
       .replace('存储不可用，进度仅在本次打开时保留。', '本次进度暂时无法写入磁盘。');
   }
   if (name === 'memories.js') js = js.replace('仅保存在当前浏览器', '仅保存在这台 Mac 上');
-  write(
-    name,
-    require('./space.cjs')(
-      name,
-      require('./workspace.cjs')(
-        name,
-        require('./calm.cjs')(name, require('./adapt.cjs')(name, js)),
-      ),
-    ),
-  );
+  for (const adapter of ['adapt', 'calm', 'workspace', 'space', 'still']) {
+    js = require('./' + adapter + '.cjs')(name, js);
+  }
+  write(name, js);
 }
 write('style.css', read('style.css'));
 for (const file of [
@@ -99,5 +93,5 @@ write(
       '</head>',
       '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"><link rel="stylesheet" href="calm.css"><link rel="stylesheet" href="workspace.css"><link rel="stylesheet" href="windowlight.css"><link rel="stylesheet" href="spaces.css"></head>',
     )
-    .replace('慢慢拼，慢慢生活', '我的生活角落'),
+    .replace('慢慢拼，慢慢生活', '静心拾光'),
 );

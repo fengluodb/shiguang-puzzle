@@ -135,9 +135,7 @@ function createReference() {
     clamp,
     remove: () => panel.remove(),
     toggle() {
-      const resting = panel.classList.contains('restingRef');
-      panel.classList.remove('restingRef');
-      if (state.fold || resting) state.fold = false;
+      if (state.fold) state.fold = false;
       else state.open = !state.open;
       render();
       if (state.open) clamp();

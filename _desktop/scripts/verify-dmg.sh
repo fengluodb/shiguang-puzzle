@@ -12,6 +12,9 @@ trap 'hdiutil detach "$mount" && { test ! -d "$mount" || rmdir "$mount"; }' EXIT
 test "$(readlink "$mount/Applications")" = "/Applications"
 app="$mount/拾光拼图.app"
 codesign --verify --deep --strict "$app"
+test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = "13.0"
+test "$(lipo -archs "$app/Contents/MacOS/shiguang-puzzle")" = "$(uname -m)"
+test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$(plutil -extract CFBundleVersion raw ../Info.plist)"
 test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
 test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.fengluodb.shiguang-puzzle
 cmp "$app/Contents/MacOS/shiguang-puzzle" "拾光拼图.app/Contents/MacOS/shiguang-puzzle"

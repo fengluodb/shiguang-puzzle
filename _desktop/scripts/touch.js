@@ -10,6 +10,7 @@ function createTouchDesk() {
     hideWindows = false;
   const windows = () => app.querySelectorAll('#reference,#pinnedLens');
   function avoid(e) {
+    app.classList.toggle('movingPieces', !!e);
     spaces.fade(e);
     if (!e) {
       for (const [el] of floating) el.classList.remove('passThrough');
@@ -29,6 +30,7 @@ function createTouchDesk() {
       );
   }
   function reset() {
+    steady.reset();
     carrying = false;
     pinchStart = null;
     avoid(null);

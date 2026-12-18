@@ -23,6 +23,7 @@ const calm = (() => {
       pan: false,
       zoomRate: 1,
       quality: 'medium',
+      softLight: true,
       lensScale: 2,
       breakEvery: 0,
       hush: false,
@@ -70,6 +71,7 @@ const calm = (() => {
     node.hidden = pick === -3;
     node.classList.toggle('static', !motion() || !!data.stillLight);
     node.classList.toggle('asleep', document.hidden || app.classList.contains('onBreak'));
+    node.classList.toggle('softLight', !!data.calm.softLight);
     windowLight.render(node);
     spaces.motion();
     workspace.transition();
@@ -125,7 +127,7 @@ const calm = (() => {
   ])}
   ${toggle('hush', '极静模式', data.calm.hush)}${toggle('natural', '自然音量变化', data.calm.natural)}
   ${toggle('resumeGlow', '续拼亮起上次位置', data.calm.resumeGlow)}
-  ${toggle('dynamic', '动态光影', !data.stillLight)}${toggle('eco', '节能模式', data.calm.eco)}
+  ${toggle('softLight', '柔和光影', data.calm.softLight)}${toggle('dynamic', '动态光影', !data.stillLight)}${toggle('eco', '节能模式', data.calm.eco)}
   ${toggle('intro', '开局赏画', data.calm.intro)}${toggle('keepSound', '休息时保留声音', data.calm.keepSound)}</div>
   <small>慢时光随本局拼图时间从午后过渡到夜晚。节能时光影静止。</small>`;
   }
@@ -194,7 +196,7 @@ const calm = (() => {
     app.classList.remove('show-tools');
     if (!active) {
       app.classList.remove('pure');
-      $('reference')?.classList.remove('restingRef');
+      $('teaNote')?.remove();
     }
     dock(false);
   }
@@ -204,7 +206,9 @@ const calm = (() => {
     if (!immersed()) studio.immerse();
     onMode(true);
     app.classList.add('pure');
-    if ($('reference') && !$('reference').hidden) $('reference').classList.add('restingRef');
+    $('teaNote')?.remove();
+    desk?.bench.clear();
+    workspace.persistSoon();
     document.activeElement?.blur();
   }
   function reveal() {
@@ -225,7 +229,11 @@ const calm = (() => {
       app.classList.contains('dock-open')
     )
       dock(false);
-    if (e.buttons || busy()) {
+    if (app.classList.contains('movingPieces') && immersed()) {
+      app.classList.remove('show-tools');
+      if (app.classList.contains('dock-open') && !e.target.closest('.tray,#rightDock')) dock(false);
+    }
+    if (e.buttons || busy() || app.classList.contains('movingPieces')) {
       resetEdge();
       hideLens();
       return;
@@ -234,7 +242,8 @@ const calm = (() => {
     if (lastPoint && e.altKey) magnify(e);
     else {
       hideLens();
-      if (lastPoint && data.calm.loupe === 'hover') lensTimer = setTimeout(() => magnify(e), 400);
+      if (lastPoint && !app.classList.contains('pure') && data.calm.loupe === 'hover')
+        lensTimer = setTimeout(() => magnify(e), 400);
     }
     if (!immersed()) return;
     const overTools = !!e.target.closest('.tools');
@@ -268,6 +277,13 @@ const calm = (() => {
       );
   }
   function keys(e) {
+    if (e.key === 'Escape' && drag && !free && !modal.open) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      stopDrag();
+      draw();
+      return;
+    }
     if (
       busy() ||
       e.metaKey ||
@@ -298,7 +314,7 @@ const calm = (() => {
     if (finished || drag || desk?.busy()) return;
     hideLens();
     resetEdge();
-    dialog(`<div class="breakIcon">${ic('cup')}</div><h2>休息一下</h2><p>桌上的拼图会留在原处。</p>
+    dialog(`<div class="breakIcon">${ic('cup')}</div><h2>休息一下</h2><p>轻点空白处，随时继续。</p>
     <label><input type="checkbox" id="holdSound" ${data.calm.keepSound ? 'checked' : ''}>保留声音</label>
     <button class="cta" id="resumeDesk">继续拼图</button><button id="restHome" class="secondary">返回首页</button>`);
     modal.className = 'restMac';
@@ -348,9 +364,23 @@ const calm = (() => {
     bar.innerHTML = '<span>今天，又拼好了一段美好的时光。</span><button>查看收藏</button>';
     app.append(bar);
     bar.querySelector('button').onclick = leaveArtwork;
-    const show = () => bar.classList.add('awake');
-    window.addEventListener('pointermove', show, { signal: finaleCtrl.signal, once: true });
-    window.addEventListener('keydown', show, { signal: finaleCtrl.signal, once: true });
+    const signal = finaleCtrl.signal;
+    let idle,
+      lastWake = -Infinity;
+    const show = () => {
+      const now = performance.now();
+      if (now - lastWake < 180) return;
+      lastWake = now;
+      bar.classList.add('awake');
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        if (!bar.matches(':hover,:focus-within')) bar.classList.remove('awake');
+      }, 3300);
+    };
+    signal.addEventListener('abort', () => clearTimeout(idle), { once: true });
+    window.addEventListener('pointermove', show, { signal, passive: true });
+    window.addEventListener('keydown', show, { signal });
+    bar.addEventListener('pointerleave', show, { signal });
   }
   function mount() {
     controller = new AbortController();
@@ -396,6 +426,15 @@ const calm = (() => {
       reset();
       light();
     });
+    // A queued close from the previous dialog can arrive after rest opens.
+    on(modal, 'click', (e) => {
+      if (
+        modal.open &&
+        modal.classList.contains('restMac') &&
+        !e.target.closest('button,input,label')
+      )
+        modal.close();
+    });
     on(modal, 'close', () => {
       if (modal.open) return;
       if (modal.classList.contains('restMac')) {
@@ -408,7 +447,10 @@ const calm = (() => {
         if (free) desk?.scatter();
       }
     });
-    intro();
+    const mode = job.workspace?.mode;
+    if (!calm.fresh && mode === 'pure') pure();
+    else if (!calm.fresh && mode === 'immersed') studio.immerse();
+    else intro();
   }
   function dispose() {
     controller?.abort();

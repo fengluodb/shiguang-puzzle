@@ -6,6 +6,12 @@ const workspace = (() => {
     const { light, hush } = data.calm;
     const { brightness, folded, width, reference } = data.mac;
     job.workspace = {
+      mode: app.classList.contains('pure')
+        ? 'pure'
+        : app.classList.contains('immersed')
+          ? 'immersed'
+          : 'normal',
+      softLight: data.calm.softLight,
       room: data.room,
       finish: data.finish,
       still: data.stillLight,
@@ -23,7 +29,12 @@ const workspace = (() => {
     Object.assign(data, { finish: v.finish, room: v.room, stillLight: v.still });
     Object.assign(data.mac, v.mac);
     Object.assign(data.quiet, v.quiet);
-    Object.assign(data.calm, { light: v.light, hush: v.hush, stock: v.stock ?? data.calm.stock });
+    Object.assign(data.calm, {
+      light: v.light,
+      softLight: v.softLight ?? data.calm.softLight,
+      hush: v.hush,
+      stock: v.stock ?? data.calm.stock,
+    });
   }
   function persistSoon() {
     clearTimeout(viewTimer);
@@ -368,6 +379,7 @@ const workspace = (() => {
     stamp = now;
     if (
       finished ||
+      app.classList.contains('pure') ||
       !data.calm.breakEvery ||
       elapsed < data.calm.breakEvery * 60000 ||
       modal.open ||
@@ -443,6 +455,16 @@ const workspace = (() => {
     elapsed = 0;
     clockTimer = setInterval(tick, 15000);
     app.classList.toggle('hushed', !!data.calm.hush);
+    if (!free) {
+      const mat = $('mat');
+      const observer = new ResizeObserver(() => {
+        const v = job.camera;
+        if (!finished && !drag && v && mat.clientWidth && mat.clientHeight)
+          transform(v.x * mat.clientWidth, v.y * mat.clientHeight);
+      });
+      observer.observe(mat);
+      ctrl.signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+    }
     spaces.mount();
     if (free || job.bin) showBox();
     windowLight.pin($('reference'));
@@ -508,6 +530,7 @@ const workspace = (() => {
     capture();
   }
   function dispose() {
+    capture();
     spaces.dispose();
     activeJob = null;
     previous = null;

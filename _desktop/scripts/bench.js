@@ -178,7 +178,7 @@ function createBench() {
       preview = { x: x / cam.z, y: y / cam.z };
       touchDesk.avoid(e);
       setReceiving(e);
-      sound.paper('slide');
+      sound.paper('slide', selected.size);
     }
     schedule();
   }
@@ -223,7 +223,7 @@ function createBench() {
         item.x += delta.x;
         item.y += delta.y;
       }
-      sound.paper('place');
+      sound.paper('place', selected.size);
       update('已一起移动 · 保留各自的拼合关系');
       persist();
     }
@@ -243,11 +243,16 @@ function createBench() {
   });
   on(field, 'pointerleave', () => hover(null));
   function hover(g) {
+    if (app.classList.contains('pure')) {
+      hovered = null;
+      return;
+    }
     if (hovered === g) return;
     hovered = g;
     schedule();
   }
   function outline(g, border) {
+    if (app.classList.contains('pure') && !selected.has(g)) return;
     if (selected.has(g)) ring(border, '#6fcfa3', 3);
     else if (g === hovered && !action && !stroke) ring(border, '#fff9daf0', 2);
     else if (g.bundle) ring(border, '#a8dbc7', 1.35);

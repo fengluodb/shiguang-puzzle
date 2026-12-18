@@ -24,6 +24,7 @@ function createTabletop() {
     return { x: c.x, y: c.y, w: size * (c.pad ? c.scale : 1), h: rows * (c.pad ? c.scale : 1) };
   }
   function floor() {
+    if (app.classList.contains('pure')) return;
     const c = spaces.current(),
       pad = bounds();
     if (pad) {
@@ -81,7 +82,8 @@ function createTabletop() {
     );
   }
   function center() {
-    if (!ready || action || job.zone || !spaces.current().pad) return;
+    if (!ready || action || job.zone || app.classList.contains('pure') || !spaces.current().pad)
+      return;
     const p = bounds();
     overview = false;
     previousView = null;
@@ -175,19 +177,40 @@ function createTabletop() {
           Math.hypot(g.x + (i % size) + 0.5 - w.x, g.y + Math.floor(i / size) + 0.5 - w.y),
         ),
       );
-    const list = detail
-      ? [top]
-      : [
-          top,
-          ...activeGroups()
-            .filter((g) => g !== top && d(g) < 2)
-            .sort((a, b) => d(a) - d(b))
-            .slice(0, 5),
-        ];
+    const list = [top];
+    if (!detail) {
+      // Test the actual contours under the pointer, then the centres of
+      // neighbouring pieces. Compute this only when the fan is requested.
+      ctx.resetTransform();
+      const nearby = [];
+      for (const g of activeGroups()) {
+        if (g === top) continue;
+        const distance = d(g);
+        if (distance >= 2) continue;
+        const covered = ctx.isPointInPath(union(g).border, w.x - g.x, w.y - g.y)
+          ? 2
+          : Number(
+              g.ids.some((i) => {
+                const x = g.x + (i % size) + 0.5,
+                  y = g.y + Math.floor(i / size) + 0.5;
+                if (Math.hypot(x - w.x, y - w.y) >= 2) return false;
+                const owner = hit({
+                  x: (x - cam.x) * cam.z + width / 2,
+                  y: (y - cam.y) * cam.z + height / 2,
+                });
+                return owner && owner !== g;
+              }),
+            );
+        nearby.push({ g, covered, distance });
+      }
+      nearby.sort((a, b) => b.covered - a.covered || a.distance - b.distance);
+      list.push(...nearby.slice(0, 5).map((p) => p.g));
+    }
     overlay = document.createElement('div');
     overlay.id = detail ? 'pieceInspect' : 'pieceFan';
     for (const g of list) {
       const b = document.createElement('button');
+      b.dataset.pieceId = g.ids[0];
       b.append(thumbnail(g, photo, detail ? 448 : 156));
       b.title = '拿到最上面';
       b.onclick = () => {
@@ -217,6 +240,7 @@ function createTabletop() {
     if (value) toast('拖动桌面调整拼图垫 · Esc 取消');
   }
   on(window, 'pointerdown', (e) => {
+    if (steady.reading()) return;
     if (overlay && !overlay.contains(e.target)) close();
     if (
       e.target !== field ||
@@ -232,7 +256,7 @@ function createTabletop() {
       return;
     const c = spaces.current(),
       at = point(e);
-    if (armed && c.pad && !c.lock && !job.zone) {
+    if (armed && c.pad && !c.lock && !job.zone && !app.classList.contains('pure')) {
       e.stopImmediatePropagation();
       field.setPointerCapture(e.pointerId);
       moving = { pt: world(at), x: c.x, y: c.y, id: e.pointerId };
@@ -245,7 +269,7 @@ function createTabletop() {
     }
     hoverAt = press = e;
     timer = setTimeout(() => {
-      if (!press || action?.moving || bench.busy() || touches.size > 1) return;
+      if (!press || !action || action.moving || bench.busy() || touches.size > 1) return;
       cancel();
       fan(e);
     }, 530);
@@ -301,7 +325,7 @@ function createTabletop() {
       close();
       return;
     }
-    if (action || bench.busy()) return;
+    if (action || bench.busy() || steady.reading()) return;
     if (e.code === 'KeyG') center();
     if (e.code === 'KeyN') {
       const c = spaces.current();

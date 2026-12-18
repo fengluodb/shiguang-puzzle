@@ -10,6 +10,8 @@ fn main() {
         "studio-mac.js",
         "calm.js",
         "scripts/space.cjs",
+        "scripts/steady.js",
+        "scripts/still.cjs",
         "scripts/tabletop.js",
         "spaces.js",
         "props.js",

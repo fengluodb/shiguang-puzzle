@@ -3,7 +3,18 @@
 const tracks = new Map(),
   recent = new Map(),
   pendingClips = new Map();
-// A single low frequency timer varies the envelope of each live ambience bus.
+// Limit short, overlapping joins independently from music and ambience.
+function effectOutput(output) {
+  const limiter = ctx.createDynamicsCompressor?.();
+  if (!limiter) return output;
+  limiter.threshold.value = -18;
+  limiter.knee.value = 10;
+  limiter.ratio.value = 6;
+  limiter.attack.value = 0.004;
+  limiter.release.value = 0.19;
+  limiter.connect(gain(output, 0.62));
+  return limiter;
+}
 let driftTimer, effectPan, lastPan;
 function position(x) {
   if (!effectPan) return;
@@ -13,6 +24,7 @@ function position(x) {
     lastPan = v;
   }
 }
+// A single low frequency timer varies the envelope of each live ambience bus.
 function breathe() {
   clearTimeout(driftTimer);
   if (!tracks.size || !data.calm.natural || data.calm.eco || document.hidden) return;
@@ -51,7 +63,7 @@ async function decode(index) {
   for (let channel = 0; channel < clip.numberOfChannels; channel++) {
     const samples = clip.getChannelData(channel);
     for (let i = 0; i < count; i++) {
-      const angle = ((i / count) * Math.PI) / 2,
+      const angle = ((i / Math.max(1, count - 1)) * Math.PI) / 2,
         k = end - count + i;
       samples[k] = samples[k] * Math.cos(angle) + samples[i] * Math.sin(angle);
     }
@@ -109,7 +121,7 @@ function sync() {
     if (!audible || !q.ambience || !value) {
       if (track) {
         tracks.delete(index);
-        fade(track.bus.gain, 0, audible ? 0.2 : 0.075);
+        fade(track.bus.gain, 0, audible ? 0.26 : 0.075);
         if (!audible) track.source.stop();
         else setTimeout(() => track.source.stop(), 720);
         setTimeout(
@@ -132,7 +144,7 @@ function sync() {
     if (track.pan)
       fade(track.pan.pan, [-0.42, -0.68, 0.58, 0.62, -0.26, 0.38][index] * spaces.strength(), 0.42);
     track.level = value / 100 / scale;
-    fade(track.bus.gain, track.level, 0.18);
+    fade(track.bus.gain, track.level, 0.26);
   });
   breathe();
   if (score && (!audible || !q.music || score.key !== q.instrument)) {
@@ -146,9 +158,10 @@ function sync() {
       if (!active) recent.clear();
     }, 510);
 }
-function paper(kind) {
+function paper(kind, count = 1) {
   if (!data.calm.moveAudio || !active || data.mute || !data.quiet.effects || document.hidden)
     return;
+  if (kind === 'lift') lastSlide = performance.now() - 150;
   if (kind === 'slide') {
     if (performance.now() - lastSlide < 260) return;
     lastSlide = performance.now();
@@ -164,10 +177,11 @@ function paper(kind) {
   };
   const t = ctx.currentTime + 0.003;
   const pitch =
-    (data.calm.stock === 2 ? 0.72 : data.calm.stock === 1 ? 1.15 : 1) *
-    (0.87 + 0.26 * Math.random());
-  if (kind === 'slide') rustle(l, t, 650 * pitch, 0.18, 0.055);
-  else if (kind === 'lift') rustle(l, t, 2400 * pitch, 0.12, 0.19);
+    ((data.calm.stock === 2 ? 0.72 : data.calm.stock === 1 ? 1.15 : 1) *
+      (0.9 + 0.2 * Math.random())) /
+    (1 + Math.min(0.42, Math.log2(count) * 0.075));
+  if (kind === 'slide') rustle(l, t, 650 * pitch, 0.16, 0.039);
+  else if (kind === 'lift') rustle(l, t, 2200 * pitch, 0.12, 0.16);
   else {
     rustle(l, t, 1170 * pitch, 0.1, 0.25);
     note(l, t, 205 * pitch, 119, 0.09, 0.085, 0.004);

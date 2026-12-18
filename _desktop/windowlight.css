@@ -375,3 +375,80 @@
     row-gap: 6px;
   }
 }
+
+/* Slow light changes on the surface only. Keep the pieces at full contrast. */
+#sunlight.softLight {
+  opacity: 0.58;
+}
+#sunlight.softLight:not(.static) i {
+  animation-duration: 54s;
+}
+#sunlight.softLight:not(.static) b {
+  animation-duration: 38s;
+}
+#app.movingPieces :is(#sunlight, .stageProps) * {
+  animation-play-state: paused !important;
+}
+#app.pure :is(#teaNote, #filterStatus, .lastTile) {
+  display: none;
+}
+#app.pure #reference:not(:hover):not(:focus-within) :is(.ref-head, .ref-controls) {
+  opacity: 0;
+}
+#app.pure #reference:not(:hover):not(:focus-within) {
+  pointer-events: none;
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+#app.pure:not(.noFloats) #reference:not(.passThrough) .ref-crop {
+  pointer-events: auto;
+}
+#app.pure #reference :is(.ref-head, .ref-controls) {
+  transition: opacity 0.15s;
+}
+#app.immersed.movingPieces .tools {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+#app.immersed.movingPieces .wake {
+  pointer-events: none;
+  opacity: 0;
+}
+#app.immersed.resting .wake:not(:hover):not(:focus-within) {
+  opacity: 0.12;
+}
+#app.immersed .wake {
+  transition: opacity 0.35s;
+}
+#app.finishing :is(.physical, #deskMap, .stageProps, .wake, #batchBar, #pinGroup) {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#field.readingDesk {
+  cursor: zoom-in !important;
+}
+#modal.restMac::backdrop {
+  background: #242e27a3;
+  backdrop-filter: blur(7px);
+}
+#app.onBreak :is(#reference, #rightDock, .physical, .tools, #deskMap) {
+  opacity: 0.3;
+}
+#app.afterglow .air {
+  display: none;
+}
+#afterglow {
+  transition: opacity 0.4s;
+}
+#afterglow.awake {
+  transition-delay: 0.18s;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app.immersed .wake,
+  #afterglow,
+  #app #reference :is(.ref-head, .ref-controls) {
+    transition: none;
+  }
+}
