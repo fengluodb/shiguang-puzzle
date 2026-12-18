@@ -630,11 +630,20 @@ async function selectPair(p) {
 test('Workbench selects, moves, bundles and stashes without changing puzzle topology', async (t) => {
   const p = await openDesktop(t);
   await start(p, true);
-  const rect = await p.locator('#field').boundingBox();
   await p.click('#markTool');
-  await p.mouse.move(rect.x + 3, rect.y + 3);
+  await p.waitForSelector('#markTool[aria-pressed=true]');
+  // The table clips its 21px rounded corners. Start inside the visible canvas.
+  const [from, to] = await p.locator('#field').evaluate((field) => {
+    const r = field.getBoundingClientRect();
+    return [
+      [r.left + 20, r.top + 20],
+      [r.right - 20, r.bottom - 20],
+    ].map(([x, y]) => ({ x, y, hit: document.elementFromPoint(x, y) === field }));
+  });
+  assert.ok(from.hit && to.hit, 'Marquee endpoints must hit the puzzle canvas');
+  await p.mouse.move(from.x, from.y);
   await p.mouse.down();
-  await p.mouse.move(rect.x + rect.width - 5, rect.y + rect.height - 5, { steps: 5 });
+  await p.mouse.move(to.x, to.y, { steps: 5 });
   await p.mouse.up();
   assert.equal(await p.textContent('#batchBar b'), '36 片');
   await p.keyboard.press('Escape');
