@@ -79,15 +79,22 @@ test(
         job.groups.some((g) => g.ids.includes(0) && g.ids.includes(1) && !inBox(g)),
       ),
     );
+    // A touch tap can resolve before Chrome dispatches its compatibility click.
+    // Wait for the pair to reappear, then independently verify the saved count.
+    const assembly = p.locator('#shelfItems [data-size="2"]');
     await tap('#tool-undo');
+    await assembly.waitFor({ state: 'visible', timeout: 3000 });
     assert.equal(await count(), 21);
-    await tap('#shelfItems [data-size="2"]');
+    await assembly.tap();
+    await assembly.waitFor({ state: 'detached', timeout: 3000 });
     assert.equal(await count(), 19);
     await tap('#shelfSave');
+    await assembly.waitFor({ state: 'visible', timeout: 3000 });
     assert.equal(await count(), 21);
     await tap('#shelfClose');
     await tap('[aria-label=桌面材质]');
     await tap('[data-room-pick="4"]');
+    await p.waitForSelector('#app[data-room="coffee"]');
     await p.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await tap('.poster');
     await p.waitForFunction(() => desk?.ready());
