@@ -1,0 +1,255 @@
+const macStudio = (() => {
+  const { button, escape, invoke } = album;
+  const palettes = ['#fdf9ef', '#e5c49e', '#493b32', '#325548'];
+  const scenes = [
+    ['清晨阳光', 'oak', 2, false, 1.05],
+    ['雨天书房', 'walnut', 1, false, 0.95],
+    ['午后花园', 'felt', 2, false, 1],
+    ['深夜独处', 'night', 1, true, 0.85],
+    ['冬日壁炉', 'linen', 3, false, 0.96],
+  ];
+  function settings() {
+    app.querySelector('.profile h1').textContent = '偏好设置';
+    app.querySelector('.profile .list').insertAdjacentHTML(
+      'afterend',
+      `<div class="list">
+    ${button('customize', ic('texture') + '拼图桌与氛围<span>' + ic('right') + '</span>')}
+    ${button('backup', ic('box') + '本地备份与恢复<span>' + ic('right') + '</span>')}
+    ${button('exports', ic('image') + '打开导出目录<span>' + ic('right') + '</span>')}</div>`,
+    );
+  }
+  function apply() {
+    if (screenId !== 'game') return;
+    const m = data.mac;
+    app.style.setProperty('--ratio', album.ratio());
+    app.style.setProperty('--ref', m.reference + '%');
+    app.style.setProperty('--lightness', m.brightness);
+    if (m.width) app.style.setProperty('--dock', 'min(' + m.width + 'px, 32vw)');
+    else app.style.removeProperty('--dock');
+  }
+  function prepare() {
+    apply();
+    app.classList.toggle('folded', !!data.mac.folded);
+  }
+  function mount() {
+    apply();
+    if (data.mac.folded) {
+      app.classList.add('folded');
+      if (free) $('shelfPanel').hidden = true;
+    }
+    app
+      .querySelector('.extras')
+      .insertAdjacentHTML(
+        'afterbegin',
+        `<button class="round" title="拼图桌偏好" aria-label="拼图桌偏好" data-click="customize">${ic('sun')}</button>`,
+      );
+    if (!free) return;
+    const dock = $('rightDock');
+    dock.insertAdjacentHTML(
+      'afterbegin',
+      '<div id="dockHandle" title="拖动调整侧栏宽度，双击复位"></div>',
+    );
+    const handle = $('dockHandle');
+    handle.onpointerdown = (e) => {
+      if (e.button === 0) handle.setPointerCapture(e.pointerId);
+    };
+    handle.onpointermove = (e) => {
+      if (!handle.hasPointerCapture(e.pointerId)) return;
+      data.mac.width = Math.round(Math.max(194, Math.min(370, innerWidth - e.clientX - 16)));
+      apply();
+    };
+    handle.onlostpointercapture = () => save();
+    handle.ondblclick = () => {
+      data.mac.width = 0;
+      apply();
+      save();
+    };
+  }
+  function customize() {
+    const m = data.mac;
+    const range = (k, label, min, max, step) =>
+      `<label class="controlLine">${label}<input type="range" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${m[k]}" data-pref="${k}"><output></output></label>`;
+    dialog(
+      head('我的拼图桌') +
+        `<div class="presetList">${scenes.map(([label], i) => button('preset:' + i, label)).join('')}</div>
+   <h3>碎片吸附</h3><div class="segments">${['精确', '自然', '宽松'].map((t, i) => button('snap:' + i, t)).join('')}</div>
+   ${range('reference', '参考图大小', 55, 100, 5)}
+   ${range('brightness', '桌面亮度', 0.65, 1.2, 0.05)}
+   ${range('shadow', '碎片阴影', 0, 1.5, 0.1)}
+   ${range('edge', '拼缝轮廓', 0, 1.5, 0.1)}
+   <div class="row"><h3>我的氛围</h3>${button('savePreset', '保存当前组合', 'link')}</div>
+   <div class="presetList">${m.presets.map((p, i) => `<div>${button('loadPreset:' + i, escape(p.name))}${button('delPreset:' + i, '×')}</div>`).join('') || '<small>保存桌面材质、亮度、声音和拼图偏好。</small>'}</div>
+   ${button('donePrefs', '完成', 'cta')}`,
+    );
+    modal.className = 'preferencesMac';
+    modal.querySelectorAll('[data-pref]').forEach((node) => {
+      const key = node.dataset.pref;
+      const update = () =>
+        (node.nextElementSibling.value =
+          (key === 'reference' ? m[key] : Math.round(m[key] * 100)) + '%');
+      update();
+      node.oninput = () => {
+        m[key] = Number(node.value);
+        update();
+        apply();
+      };
+      node.onchange = () => {
+        save();
+        desk?.restyle();
+      };
+    });
+    modal
+      .querySelectorAll('[data-click^="snap:"]')
+      .forEach((b, i) => b.setAttribute('aria-pressed', [0.62, 1, 1.48][i] === m.snap));
+  }
+  function sync() {
+    save();
+    apply();
+    if (screenId === 'game') {
+      document.body.classList.toggle('night', data.quiet.night);
+      applyRoom();
+      desk?.restyle();
+      sound.sync();
+    }
+    customize();
+  }
+  function result() {
+    const j = data.collection[entryKey];
+    app.querySelector('.dedication h1').textContent = j.title || album.rawName(id);
+    $('framed').style.setProperty('--artRatio', album.ratio());
+    $('framed').classList.toggle('rectArt', album.ratio() !== 1);
+    app
+      .querySelector('.memory-links')
+      .insertAdjacentHTML('beforeend', button('souvenir', ic('image') + '纪念卡'));
+  }
+  function draw(c, pic, x, y, w, h, cover) {
+    const factor = (cover ? Math.max : Math.min)(w / pic.width, h / pic.height);
+    const iw = pic.width * factor,
+      ih = pic.height * factor;
+    c.drawImage(pic, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+  }
+  async function souvenir() {
+    const j = data.collection[entryKey];
+    const pic = data.designs[id]
+      ? await album.full(data.designs[id].key)
+      : await album.image(images[id]);
+    if (screenId !== 'result' || data.collection[entryKey] !== j) return;
+    dialog(
+      head('时光纪念卡') +
+        `<div class="cardEditor"><canvas id="printPreview" width="1600" height="2000"></canvas><div class="cropForm">
+    <label>作品名称<input id="cardTitle" maxlength="36"></label>
+    <label>此刻的心情<textarea id="cardNote" rows="3" maxlength="56"></textarea></label>
+    <b>卡片边框</b><div class="segments" id="cardStyle">${frameNames.map((name, i) => button('frame:' + i, name)).join('')}</div>
+    <button class="cta" id="savePrint">保存高清纪念卡</button><button class="secondary" id="wall">导出 4K 壁纸</button>
+    <small>PNG 将保存在「图片 / 拾光拼图」</small>${button('exports', '打开导出目录', 'link')}<output id="exportStatus"></output>
+    </div></div>`,
+    );
+    modal.className = 'cropDialog';
+    const title = $('cardTitle'),
+      note = $('cardNote'),
+      card = $('printPreview');
+    title.value = j.card?.title ?? j.title ?? album.rawName(id);
+    note.value = j.card?.note ?? (j.note || lines[id]).slice(0, 56);
+    let frame = j.card?.frame ?? j.frame ?? 0;
+    const paint = () => {
+      const c = card.getContext('2d');
+      c.fillStyle = palettes[frame];
+      c.fillRect(0, 0, 1600, 2000);
+      c.fillStyle = frame > 1 ? '#ffffff26' : '#93784a38';
+      c.strokeStyle = c.fillStyle;
+      c.lineWidth = 3;
+      c.strokeRect(42, 42, 1516, 1916);
+      c.textAlign = 'center';
+      c.fillStyle = frame > 1 ? '#fff8e6' : '#304d40';
+      c.font = '46px Songti SC, serif';
+      c.fillText('拾  光  拼  图', 800, 137);
+      draw(c, pic, 112, 207, 1376, 1152, false);
+      c.font = 'bold 78px Songti SC,serif';
+      c.fillText(title.value, 800, 1492, 1350);
+      c.font = '39px PingFang SC,sans-serif';
+      c.fillText(dateLabel(j) + '  ·  ' + j.h.length + ' 片', 800, 1587);
+      c.font = '48px Songti SC,serif';
+      const text = Array.from(note.value.replace(/\s+/g, ' '));
+      for (let i = 0; i < text.length; i += 24)
+        c.fillText(text.slice(i, i + 24).join(''), 800, 1700 + (i / 24) * 66, 1360);
+      c.font = '34px Songti SC,serif';
+      c.fillText('慢慢拼，慢慢生活。', 800, 1920);
+      for (const [i, b] of Array.from($('cardStyle').children).entries())
+        b.setAttribute('aria-pressed', i === frame);
+    };
+    title.oninput = note.oninput = paint;
+    album.actions.frame = (i) => {
+      frame = +i;
+      paint();
+    };
+    paint();
+    const out = $('exportStatus');
+    async function write(kind, node) {
+      node.disabled = true;
+      out.textContent = '正在保存…';
+      try {
+        j.card = { title: title.value, note: note.value, frame };
+        save();
+        let output = card;
+        if (kind === 'wall') {
+          output = album.canvas(3840, 2160);
+          const c = output.getContext('2d');
+          c.fillStyle = palettes[frame];
+          c.fillRect(0, 0, 3840, 2160);
+          draw(c, pic, 0, 0, 3840, 2160, false);
+        }
+        await invoke('export_png', { kind, encoded: output.toDataURL('image/png').split(',')[1] });
+        out.textContent = '已保存到「图片 / 拾光拼图」';
+      } catch (e) {
+        out.textContent = '保存失败，请检查图片文件夹权限';
+      } finally {
+        node.disabled = false;
+      }
+    }
+    $('savePrint').onclick = (e) => write('card', e.target);
+    $('wall').onclick = (e) => write('wall', e.target);
+  }
+  Object.assign(album.actions, {
+    customize,
+    souvenir,
+    exports: () => invoke('reveal_exports'),
+    snap: (i) => {
+      data.mac.snap = [0.62, 1, 1.48][i];
+      sync();
+    },
+    preset: (i) => {
+      const [, finish, scene, night, brightness] = scenes[i];
+      data.room = -2;
+      data.finish = finish;
+      Object.assign(data.quiet, { scene, night });
+      data.mac.brightness = brightness;
+      sync();
+    },
+    savePreset: () =>
+      album.promptName('保存当前氛围', '我的午后', (name) => {
+        const { presets, ...mac } = data.mac;
+        presets.push({
+          name,
+          mac,
+          finish: data.finish,
+          room: data.room,
+          quiet: { ...data.quiet },
+          mute: data.mute,
+        });
+        sync();
+      }),
+    loadPreset: (i) => {
+      const a = data.mac.presets[i];
+      Object.assign(data.mac, a.mac);
+      Object.assign(data, { finish: a.finish, room: a.room, mute: a.mute });
+      Object.assign(data.quiet, a.quiet);
+      sync();
+    },
+    delPreset: (i) => {
+      data.mac.presets.splice(i, 1);
+      sync();
+    },
+    donePrefs: () => modal.close(),
+  });
+  return { prepare, mount, settings, result };
+})();

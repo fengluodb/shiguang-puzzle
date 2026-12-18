@@ -25,13 +25,13 @@
       );
       check(location.protocol === 'tauri:', 'Expected embedded assets');
       if (data.jobs['0-6-free']) {
+        check(data.photos.length === 1, 'Album metadata missing');
+        const stored = await album.image(album.asset(data.photos[0].key, true));
+        check(stored.naturalWidth === 440, 'Thumbnail missing');
+        const restored = await album.full(data.photos[0].key);
+        check(restored.naturalWidth === 800, 'Original missing');
         document.querySelector('.poster').click();
         await wait(() => desk?.ready(), 'Resume');
-        if (data.collection['5-4']?.note === '初见拾光') {
-          check(job.n === 6 && job.groups.length === 35, 'Legacy desk');
-          check(!errors.length, errors.join('; '));
-          return report(true, 'Restored existing desk and journal from earlier build');
-        }
         check(
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
@@ -55,7 +55,7 @@
         check(!errors.length, errors.join('; '));
         return report(
           true,
-          'Restored region, 35 groups, guided completion, quiet view and saved journal',
+          'Restored private photo, thumbnail, region, 35 groups, guided completion and saved journal',
         );
       }
       window.gameAction('library');
@@ -82,8 +82,34 @@
       }
       await ctx.close();
       data.mute = true;
+      window.gameAction('albums');
+      const input = $('file'),
+        original = album.canvas(800, 600);
+      original.getContext('2d').fillRect(0, 0, 800, 600);
+      const files = new DataTransfer();
+      files.items.add(
+        new File(
+          [await new Promise((resolve) => original.toBlob(resolve, 'image/jpeg'))],
+          '样片.jpg',
+          { type: 'image/jpeg' },
+        ),
+      );
+      input.files = files.files;
+      input.dispatchEvent(new Event('change'));
+      await wait(() => document.querySelector('.photoCover'), 'Album import');
+      document.querySelector('.photoCover').click();
+      await wait(() => $('cropView'), 'Album editor');
+      await album.actions.ratio(3, $('cropRatios').children[3]);
+      document.querySelector('[data-click="make"]').click();
+      await wait(() => desk?.ready(), 'Portrait game');
+      check(job.h.length > n * n, 'Portrait geometry');
+      await album.invoke('export_png', {
+        kind: 'card',
+        encoded: original.toDataURL().split(',')[1],
+      });
+      await desktopStorage.flushed();
       window.gameAction('home');
-      document.querySelector('.poster').click();
+      selectArt(0);
       document.querySelector('.levels button:nth-child(2)').click();
       document.querySelector('.mode button:first-child').click();
       document.querySelector('.wide').click();
@@ -108,7 +134,7 @@
       check(!errors.length, errors.join('; '));
       return report(
         true,
-        'Loaded 16 thumbs, 16 original pictures and decoded 5 tracks offline. Saved first join.',
+        'Loaded 16 thumbs, 16 original pictures and decoded 5 tracks offline. Made portrait, exported PNG, saved first join.',
       );
     } catch (e) {
       return report(false, String(e) + ' ' + e.stack + ' ' + errors.join('; '));

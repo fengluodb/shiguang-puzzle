@@ -35,7 +35,11 @@ for (const name of scripts) {
     for (const [, file] of tracks) write(file, read(file));
   }
   if (name === 'app.js') {
-    assert.equal(js.match(/localStorage\./g)?.length, 4, 'Review the desktop save adapter');
+    const upload = js.indexOf('function upload() {');
+    const help = js.indexOf('function help() {');
+    assert.ok(upload >= 0 && help > upload);
+    js = js.slice(0, upload) + "function upload(){go('albums')}\n" + js.slice(help);
+    assert.equal(js.match(/localStorage\./g)?.length, 3, 'Review the desktop save adapter');
     js = js
       .replaceAll('localStorage.', 'desktopStorage.')
       .replace('拼图进度自动保存在当前浏览器。', '进度自动保存在这台 Mac 上。')
@@ -45,10 +49,17 @@ for (const name of scripts) {
   write(name, require('./adapt.cjs')(name, js));
 }
 write('style.css', read('style.css'));
-for (const file of ['bridge.js', 'desktop.css', 'desktop.js'])
+for (const file of [
+  'bridge.js',
+  'desktop.css',
+  'desktop.js',
+  'album.js',
+  'album.css',
+  'studio-mac.js',
+])
   write(file, fs.readFileSync(path.join(desktop, file)));
 const policy =
-  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: shiguang:; media-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
 write(
   'index.html',
   html
@@ -57,7 +68,13 @@ write(
       '<head>\n    <meta http-equiv="Content-Security-Policy" content="' + policy + '">',
     )
     .replace(/\?v=\d+/g, '')
-    .replace('<script src="app.js">', '<script src="desktop.js"></script><script src="bridge.js">')
-    .replace('</head>', '<link rel="stylesheet" href="desktop.css"></head>')
-    .replace('慢慢拼，慢慢生活', '我的拼图桌'),
+    .replace(
+      '<script src="app.js">',
+      '<script src="album.js"></script><script src="studio-mac.js"></script><script src="desktop.js"></script><script src="bridge.js">',
+    )
+    .replace(
+      '</head>',
+      '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"></head>',
+    )
+    .replace('慢慢拼，慢慢生活', '我的时光相册'),
 );

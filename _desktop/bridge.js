@@ -28,7 +28,8 @@ const desktopStorage = (() => {
           else if (action === 'help') help();
           else if (action === 'focus' && screenId === 'game') openFocus();
           else if (action === 'sound' && ['game', 'result'].includes(screenId)) openQuiet();
-          else if (['home', 'library', 'gallery', 'me'].includes(action)) go(action);
+          else if (['home', 'library', 'gallery', 'me', 'albums', 'saves'].includes(action))
+            go(action);
         };
       };
       document.body.append(script);
@@ -44,12 +45,12 @@ const desktopStorage = (() => {
   start();
   return {
     getItem: (key) => cache.get(key) ?? null,
-    setItem(key, value) {
+    setItem(key, value, discard = []) {
       const index = names.indexOf(key);
       if (index < 0) throw Error('未知的存档类型');
       cache.set(key, value);
       pending = pending
-        .then(() => invoke('write_record', { index, value }))
+        .then(() => invoke('write_record', { index, value, discard }))
         .then(() => {
           error = null;
         })

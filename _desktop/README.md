@@ -1,59 +1,69 @@
-# 拾光拼图 Desktop V0.2 · 我的拼图桌
+# 拾光拼图 Desktop V0.3「我的时光相册」
 
-macOS 13 及以上，本次安装包面向 Apple 芯片。双击 DMG，把「拾光拼图」拖入「应用程序」，推出磁盘映像后从「应用程序」打开。安装与游玩不需要账号。此次构建采用本地临时签名，未使用 Developer ID 或 Apple 公证。
+适用于 macOS 13 及以上的 Apple 芯片 Mac。打开 DMG，将「拾光拼图」拖到「应用程序」，推出磁盘映像后运行。应用使用本地临时签名，尚未通过 Developer ID 签名或 Apple 公证。游戏不需要联网或登录。
 
-## 在 Mac 上玩
+## 我的相册
 
-- 左侧导航可直达图库、画廊、日记和个人设置。首页海报可以继续上次的拼图。
-- 右侧常驻参考图，点击查看大图。按 Tab 或标题栏箭头收放侧栏。轻松模式收起参考图后，选片区仍可用。
-- 在自由拼图中，左键拖动碎片或组合，右键打开碎片菜单，双击碎片居中查看，双击空白处全览。拖动空白处或按住中键平移，滚轮围绕光标缩放。按 ⌘Z 撤销上一次操作。
-- 自由拼图可以把单片或组合拖进右侧暂存托盘，再点按或拖回桌面。局部专注期间收起托盘，参考图会标出当前区域。
+- 按 ⌘5 打开相册。点击「导入照片」批量选择本机文件，或从访达把文件拖到首页、图库或相册。选中具体相册时，导入的照片会直接归入其中。
+- 单张文件上限 64 MiB，支持 JPEG、PNG、WebP 等系统 WebKit 可解码的图片。动态图片只取当前画面制作拼图。导入时保存原始文件副本和独立缩略图，浏览相册时按需读取。
+- 点爱心收藏，点照片旁的菜单改名、调整所属相册或移除本机副本。删除相册保留照片。移除原件副本后仍可玩已有构图，无法再用它重新裁剪。访达中的原始文件不受影响。
+- 点击照片制作拼图。拖动构图，滚轮围绕指针缩放，可选原比例、正方形、横版 4∶3、竖版 3∶4、宽屏 16∶9。拼缝预览与实际切片共用轮廓。方图可选 16、36、64 或 100 片，其他比例自动选择偶数行列，让四个专注区片数相等。开始前可查看确切片数。
+- 每次制作会保留一份独立的构图，长边最多 2400 像素。完成作品后，可在画廊中选择「纪念卡」，填写标题和心情、选边框，导出 1600 × 2000 PNG 或 3840 × 2160 壁纸。文件位于「图片/拾光拼图」，壁纸按比例留边。
 
-- 拖动碎片自由拼合，或在轻松模式下依次点击碎片和位置。玩法、画廊、日记、回放、照片和声音沿用网页版 V0.7。
-- 绿灯或「窗口 → 切换全屏」控制系统全屏。游戏内 F 键切换沉浸模式。空格查看原图，H 打开提示，Z 撤回自由拼图操作。
-- ⌘1 至 ⌘4 分别打开首页、图库、画廊和个人设置。拼图时按 ⌘J 选择专注区域，按 ⇧⌘M 打开声音与氛围。
-- 首次启动使用独立的 Mac 存档，暂不导入浏览器记录。存档与个人照片分别为 `progress.json`、`photo.b64`，保存在 `~/Library/Application Support/com.fengluodb.shiguang-puzzle/`。照片使用 Base64 存储，没有加密。退出应用后可以复制整个目录备份。更新安装时保留此目录即可继续拼图。
+## 进度、操作和氛围
 
-## 开发与打包
+- 按 ⌘6 打开「正在拼」。每个存档可独立续拼、改名、另开一局、重开或删除。另开一局沿用原图和片数，重新分散碎片。首页海报可直接继续最近一局。
+- 左键拖动碎片或组合，右键打开菜单，双击碎片居中，双击空白全览。按住中键或拖动空白处平移，滚轮缩放。自由拼图支持拖动整组进出暂存托盘，局部专注时托盘收起。
+- 按住空格看原图，Tab 收放参考栏，F 切换沉浸模式，H 查看提示，⌘Z 撤回。⌘1 至 ⌘4 打开首页、图库、画廊和偏好设置。拼图时 ⌘J 选择专注区域，⇧⌘M 调节音量与环境声。
+- 拖动自由拼图侧栏左边缘调宽，双击复位。点击上方的太阳或打开「偏好设置 → 拼图桌与氛围」调整吸附、阴影、轮廓、亮度、参考图大小，也可保存个人组合。预设保留当前静音选择。
 
-此目录包含 Tauri 2 应用、构建脚本与安装器素材。网页仍以仓库根目录下的 `index.html` 为入口。桌面构建只读取游戏文件，按清单将脚本、样式、16 张插画及缩略图、5 段音频写入被忽略的 `web/`，编译后嵌入应用程序。无需启动本地服务器，也不连接 GitHub Pages。
+## 本地存储和恢复
 
-桌面界面与事件在 `desktop.css` 和 `desktop.js` 中维护。`scripts/adapt.cjs` 只向构建副本插入接口，共享脚本结构变动时会检查每处接口是否仍然唯一。
+V0.3 从空相册开始，不迁移或删除旧版的 progress.json 和 photo.b64。新资料库位于：
 
-需要 macOS、Command Line Tools、Rust 和 Cargo、Node.js 及 Python 3。先从仓库根目录执行以下命令。首次构建需要联网获取依赖。
+```
+~/Library/Application Support/com.fengluodb.shiguang-puzzle/Albums-v3/
+```
+
+SQLite 的 game 表保存相册索引、各局状态、偏好与画廊，media 表独立保存原件、缩略图和裁剪图。窗口大小记录在 window.json。图片与数据库未加密，备份也包含私人照片，请妥善保管。
+
+在「正在拼」或「偏好设置」中打开「备份与恢复」。手动备份更新 manual.sqlite3。已有进度时启动应用会检查 auto.sqlite3，间隔至少 24 小时才更新。恢复手动或自动快照前会保留一份 before.sqlite3，可撤回上次恢复。删除原件后旧快照仍可能包含该照片。所有快照都在同一台 Mac 上，建议退出应用后把整个目录另存到备份盘。
+
+## 开发与验证
+
+桌面端通过 Tauri 2 加载本地资源。构建脚本从网页目录读取 16 张插画、缩略图、5 段音频和游戏代码，只改写被忽略的 _desktop/web 构建副本。scripts/adapt.cjs、integrate.cjs 与 rect.cjs 检查共享代码接口。新增页面、裁剪和多局管理在 album.js 中，桌面偏好与导出在 studio-mac.js 中。
+
+先在仓库根目录执行浏览器测试。
+
+```sh
+npm install --no-save --package-lock=false playwright@1.62.1
+npx playwright install chromium
+node --test --test-concurrency=2 *.test.cjs
+node _desktop/scripts/prepare.cjs
+node --test _desktop/desktop.test.cjs
+```
+
+使用 macOS Command Line Tools、Rust、Node.js 和 Python 3。在仓库根目录执行下列命令。
 
 ```sh
 cd _desktop
+cargo fmt --check
 cargo test --locked --release
-./scripts/smoke.sh
+SHIGUANG_TEST_WINDOW=1 ./scripts/smoke.sh
 cargo run --locked --release
 ```
 
-`smoke.sh` 使用独立的临时存档启动两次隐藏窗口，检查 WebKit 中的图片、音频解码、自由拼合、重启恢复、轻松模式完成与日记。GitHub 的 macOS 运行器设置 `SHIGUANG_TEST_WINDOW=1` 显示测试窗口，避免隐藏窗口暂停动画。正式包不含测试入口。
-
-在目标架构的 Mac 上创建本地签名的应用及 DMG。
+smoke.sh 使用独立的临时数据库启动两次 WebKit，验证本地导入、竖向切片、图片读取、导出、拼合、重启、日记及声音。正式构建不含测试入口。
 
 ```sh
 python3 -m venv target/dmgtools
 target/dmgtools/bin/python -m pip install dmgbuild==1.6.5
 DMGBUILD="$PWD/target/dmgtools/bin/dmgbuild" ./scripts/package.sh
+./scripts/verify-dmg.sh
 ```
 
-输出在 `dist/`。构建脚本由 PNG 生成多尺寸图标，校验应用签名、磁盘映像并输出 SHA-256。编辑图标或安装界面时，源文件位于 `icons/`，需将同名 PNG 一并更新。版本号由 Cargo.toml、tauri.conf.json 和 Info.plist 共同维护。
+## CI 和版本发布
 
+向 main 提交、发起合并请求或手动启动工作流会运行两组浏览器用例及 macOS 构建。工作流检查 SQLite 事务、备份恢复、WebKit 运行、签名、磁盘映像和安装内容，保存 DMG 和 SHA-256 文件 14 天。GitHub Pages 沿用原部署方式。
 
-## 测试与发布
-
-`.github/workflows/verify.yml` 在向 main 提交、发起合并请求、手动运行及推送 `desktop-v*` 标签时执行。Linux 检查网页版、离线单文件和桌面交互。Apple 芯片的 macOS 构建检查格式、存档写入、两次 WebKit 启动、签名与磁盘映像，保存 DMG 和校验文件 14 天。原有 GitHub Pages 发布方式保持不变。
-
-本地运行浏览器测试时，在仓库根目录安装 Playwright 与 Chromium，然后执行以下命令。
-
-```sh
-npm install --no-save --package-lock=false playwright@1.62.1
-npx playwright install chromium
-node --test --test-concurrency=1 *.test.cjs
-node _desktop/scripts/prepare.cjs
-node --test _desktop/desktop.test.cjs
-```
-
-仅推送形如 `desktop-v0.2.0` 的对应版本标签，且两组任务都通过后，工作流才会创建 GitHub Release。版本必须与 Cargo.toml、Cargo.lock、tauri.conf.json 和 Info.plist 一致。发布任务只下载本次构建的产物，复核 SHA-256 后上传 DMG 和校验文件。普通提交与合并请求没有写入发布的权限。
+只有推送匹配版本的 desktop-v* 标签且全部检查通过后，工作流才创建 GitHub Release。版本须与 Cargo.toml、Cargo.lock、tauri.conf.json 和 Info.plist 一致。发布任务只读取本次构建产物，重新验证 SHA-256 后上传。

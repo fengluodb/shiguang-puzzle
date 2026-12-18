@@ -45,12 +45,14 @@ jobs:
           node -e "require('playwright')"
           node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr *.test.cjs
           node offline.cjs "$RUNNER_TEMP/offline.html"
-      - name: Exercise the staged desktop game
+      - name: Test albums, crop geometry, independent saves and PNG exports
         if: matrix.suite == 'desktop'
         run: |
           node _desktop/scripts/prepare.cjs
           node --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/scripts/annotations.cjs --test-reporter-destination=stderr _desktop/desktop.test.cjs
           git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard)"
+          git diff --exit-code --cached
 
   mac:
     name: macOS arm64 package
@@ -86,7 +88,7 @@ jobs:
         run: |
           cargo test --locked --release
           cargo build --locked --release --features smoke-test
-      - name: Check two offline WebKit launches
+      - name: Exercise photo storage, export and two offline WebKit launches
         timeout-minutes: 3
         env:
           SHIGUANG_TEST_WINDOW: '1'
@@ -96,8 +98,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/dmg"
           "$RUNNER_TEMP/dmg/bin/python" -m pip install dmgbuild==1.6.5
           DMGBUILD="$RUNNER_TEMP/dmg/bin/dmgbuild" ./scripts/package.sh
-          cd dist
-          shasum -a 256 -c *.dmg.sha256
+      - name: Mount and inspect the installer
+        run: ./scripts/verify-dmg.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: macOS-arm64

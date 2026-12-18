@@ -1,56 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{
-    fs,
-    io::{self, Write},
-    path::{Path, PathBuf},
-};
+mod library;
+use library::*;
+use std::fs;
+#[cfg(feature = "smoke-test")]
+use std::path::PathBuf;
 use tauri::{
     menu::{AboutMetadata, Menu, MenuItem, SubmenuBuilder},
     Manager, WebviewUrl, WebviewWindowBuilder,
 };
-
-struct Saves(PathBuf);
-const FILES: [&str; 2] = ["progress.json", "photo.b64"];
-
-fn read(dir: &Path, name: &str) -> io::Result<Option<String>> {
-    match fs::read_to_string(dir.join(name)) {
-        Ok(value) => Ok(Some(value)),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(err),
-    }
-}
-
-#[tauri::command]
-fn load_records(dir: tauri::State<Saves>) -> Result<Vec<Option<String>>, String> {
-    FILES
-        .iter()
-        .map(|name| read(&dir.0, name).map_err(|e| e.to_string()))
-        .collect()
-}
-
-// The webview supplies an index, never a path. Replace only after the new file
-// is completely written, so interruption during a save leaves a valid record.
-fn commit(dir: &Path, index: usize, value: &str) -> io::Result<()> {
-    let name = FILES.get(index).ok_or(io::ErrorKind::InvalidInput)?;
-    if index == 0 {
-        let data: serde_json::Value = serde_json::from_str(value)?;
-        if !data["jobs"].is_object() || !data["collection"].is_object() {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-    }
-    fs::create_dir_all(dir)?;
-    let temp = dir.join(format!(".{name}.new"));
-    let mut file = fs::File::create(&temp)?;
-    file.write_all(value.as_bytes())?;
-    file.sync_all()?;
-    fs::rename(temp, dir.join(name))
-}
-
-#[tauri::command]
-fn write_record(dir: tauri::State<Saves>, index: usize, value: String) -> Result<(), String> {
-    commit(&dir.0, index, &value).map_err(|e| e.to_string())
-}
 
 fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let app = SubmenuBuilder::new(handle, "拾光拼图")
@@ -59,7 +17,7 @@ fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             Some(AboutMetadata {
                 name: Some("拾光拼图".into()),
                 version: Some(env!("CARGO_PKG_VERSION").into()),
-                copyright: Some("我的拼图桌  ·  慢慢拼，慢慢生活".into()),
+                copyright: Some("我的时光相册  ·  慢慢拼，慢慢生活".into()),
                 ..Default::default()
             }),
         )
@@ -77,7 +35,9 @@ fn menu(handle: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         ("home", "首页", "1"),
         ("library", "图库", "2"),
         ("gallery", "画廊", "3"),
-        ("me", "我的", "4"),
+        ("me", "偏好设置", "4"),
+        ("albums", "我的相册", "5"),
+        ("saves", "正在拼", "6"),
         ("focus", "局部专注", "J"),
         ("sound", "声音与氛围", "M"),
     ] {
@@ -134,6 +94,9 @@ fn test_result(app: tauri::AppHandle, passed: bool, report: String) {
 }
 fn main() {
     let builder = tauri::Builder::default()
+        .register_uri_scheme_protocol("shiguang", |ctx, req| {
+            asset(ctx.app_handle(), req.uri().path())
+        })
         .menu(menu)
         .on_menu_event(|app, event| {
             let action = event.id().as_ref();
@@ -148,10 +111,21 @@ fn main() {
             #[cfg(feature = "smoke-test")]
             let dir =
                 PathBuf::from(std::env::var_os("SHIGUANG_TEST_DIR").expect("Run scripts/smoke.sh"));
-            app.manage(Saves(dir));
+            let dir = dir.join("Albums-v3");
+            #[cfg(feature = "smoke-test")]
+            let pictures = dir.join("exports");
+            #[cfg(not(feature = "smoke-test"))]
+            let pictures = app.path().picture_dir()?.join("拾光拼图");
+            let window_path = dir.join("window.json");
+            let size = fs::read(&window_path)
+                .ok()
+                .and_then(|v| serde_json::from_slice::<[f64; 2]>(&v).ok())
+                .unwrap_or([1160., 760.]);
+            app.manage(Library::open(dir, pictures)?);
             let view = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("拾光拼图 · 我的拼图桌")
-                .inner_size(1160., 760.)
+                .title("拾光拼图 · 我的时光相册")
+                .disable_drag_drop_handler()
+                .inner_size(size[0], size[1])
                 .min_inner_size(840., 600.)
                 .resizable(true)
                 .center()
@@ -164,32 +138,44 @@ fn main() {
                 // when the runner throttles hidden windows and animation frames.
                 .visible(std::env::var_os("SHIGUANG_TEST_WINDOW").is_some())
                 .initialization_script(include_str!("../scripts/smoke.js"));
-            view.build()?;
+            let window = view.build()?;
+            let w = window.clone();
+            window.on_window_event(move |ev| {
+                if let tauri::WindowEvent::Resized(size) = ev {
+                    if !w.is_fullscreen().unwrap_or(false) && size.width > 0 && size.height > 0 {
+                        let logical = size.to_logical::<f64>(w.scale_factor().unwrap_or(1.0));
+                        let _ = fs::write(
+                            &window_path,
+                            format!("[{},{}]", logical.width, logical.height),
+                        );
+                    }
+                }
+            });
             Ok(())
         });
     #[cfg(feature = "smoke-test")]
     let builder = builder.invoke_handler(tauri::generate_handler![
         load_records,
         write_record,
+        import_photo,
+        read_photo,
+        backups,
+        export_png,
+        reveal_exports,
         test_result
     ]);
     #[cfg(not(feature = "smoke-test"))]
-    let builder = builder.invoke_handler(tauri::generate_handler![load_records, write_record]);
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        load_records,
+        write_record,
+        import_photo,
+        read_photo,
+        backups,
+        export_png,
+        reveal_exports
+    ]);
 
     builder
         .run(tauri::generate_context!())
         .expect("无法启动拾光拼图");
-}
-
-#[test]
-fn interrupted_or_invalid_write_does_not_replace_a_save() {
-    let dir = std::env::temp_dir().join(format!("shiguang-test-{}", std::process::id()));
-    assert!(read(&dir, FILES[0]).unwrap().is_none());
-    let original = r#"{"jobs":{},"collection":{}}"#;
-    commit(&dir, 0, original).unwrap();
-    assert!(commit(&dir, 0, "{").is_err());
-    assert!(commit(&dir, 2, original).is_err());
-    assert_eq!(read(&dir, FILES[0]).unwrap().as_deref(), Some(original));
-    fs::remove_file(dir.join(FILES[0])).unwrap();
-    fs::remove_dir(dir).unwrap();
 }

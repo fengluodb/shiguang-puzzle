@@ -1,0 +1,533 @@
+body:is([data-page='albums'], [data-page='saves']) {
+  padding-left: var(--side);
+  --foot: 0px;
+}
+body nav {
+  top: clamp(92px, 14vh, 135px);
+  gap: clamp(3px, 1vh, 10px);
+}
+body nav button {
+  justify-content: start;
+  padding-left: clamp(14px, 2vw, 30px);
+  min-height: clamp(38px, 6vh, 48px);
+  gap: 11px;
+  white-space: nowrap;
+}
+body #mast {
+  padding-top: clamp(20px, 4vh, 38px);
+}
+.macPage {
+  max-width: 1260px;
+  margin: auto;
+  padding-bottom: 35px;
+}
+.macTitle,
+.albumBar,
+.tileLine,
+.slotMeta,
+.zoomRow,
+.controlLine,
+.presetList,
+.segments,
+.albumTabs {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.macTitle {
+  margin: 4px 0 25px;
+}
+.macTitle > :first-child {
+  margin-right: auto;
+}
+.macTitle h1,
+.macTitle h2 {
+  margin: 0 0 6px;
+  font-family: var(--serif);
+}
+.macTitle h1 {
+  font-size: 30px;
+}
+.macTitle button {
+  width: auto;
+  margin: 0;
+  min-height: 40px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 15px;
+  font-size: 14px;
+}
+.macTitle svg {
+  width: 19px;
+}
+.albumTabs {
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--line);
+}
+.albumTabs button,
+.albumBar button,
+.albumBar select,
+.presetList button,
+#movePhoto {
+  font: inherit;
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+  color: var(--pine);
+  padding: 8px 13px;
+  border-radius: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.albumTabs button,
+.presetList button,
+#movePhoto {
+  background: var(--paper);
+}
+.albumTabs small {
+  margin-left: 6px;
+}
+.albumTabs .chosen,
+.albumTabs .chosen small {
+  background: var(--pine);
+  color: white;
+}
+.albumBar {
+  min-height: 68px;
+  font-size: 13px;
+  color: var(--sub);
+  gap: 4px;
+}
+.albumBar select {
+  margin-left: auto;
+  cursor: pointer;
+}
+.albumBar button:hover,
+.albumBar select:hover,
+.albumTabs button:not(.chosen):hover,
+.presetList button:hover,
+.tileLine button:hover {
+  background: var(--mint);
+}
+.dropArea {
+  border: 1.5px dashed #88988488;
+  background: #f3f3e99e;
+  border-radius: 26px;
+  min-height: clamp(266px, 52dvh, 500px);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 14px;
+  padding: 28px;
+  text-align: center;
+}
+.dropArea > svg {
+  color: #67947f;
+  width: 52px;
+  height: 52px;
+  stroke-width: 1.2;
+}
+.dropArea h2,
+.dropArea p {
+  margin: 0;
+}
+.dropArea h2 {
+  font: 700 24px var(--serif);
+}
+.dropArea p,
+.photoInfo small {
+  color: var(--sub);
+  font-size: 13px;
+}
+.dropArea button {
+  margin-top: 10px;
+}
+.dropPhotos:before {
+  content: '松开，导入我的相册';
+  position: fixed;
+  inset: 18px;
+  display: grid;
+  place-items: center;
+  font: 700 28px var(--serif);
+  background: #faf7eef2;
+  border: 2px dashed var(--pine);
+  z-index: 90;
+  border-radius: 22px;
+  pointer-events: none;
+}
+.macGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  gap: 22px 17px;
+}
+.macTile {
+  min-width: 0;
+  background: var(--paper);
+  padding: 7px;
+  border: 1px solid #97804a25;
+  box-shadow: 0 4px 15px #56411409;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.photoCover {
+  width: 100%;
+  aspect-ratio: 1.34;
+  display: block;
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #eae7db;
+}
+.photoCover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photoCover:hover img {
+    transform: scale(1.035);
+  }
+}
+.photoCover span {
+  position: absolute;
+  inset: auto auto 9px 9px;
+  color: #fffdfa;
+  background: #243529a8;
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 22px;
+}
+.tileLine {
+  margin: 6px 2px 0 7px;
+  gap: 1px;
+}
+.tileLine b,
+.photoInfo b {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: auto;
+  font-weight: 550;
+}
+.tileLine button {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  color: var(--sub);
+}
+.tileLine svg {
+  width: 18px;
+  height: 18px;
+}
+.tileLine [aria-label='取消收藏'] svg {
+  fill: #ca745c;
+  color: #ca745c;
+}
+.photoInfo {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 0 12px;
+  margin: 18px 0;
+}
+.photoInfo img {
+  grid-row: span 2;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+}
+.slotMeta {
+  justify-content: space-between;
+  margin: 0 8px 7px;
+}
+.slotMeta small {
+  font-size: 12px;
+}
+.slotTile progress {
+  display: block;
+  width: calc(100% - 16px);
+  height: 5px;
+  margin: 0 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.slotTile progress::-webkit-progress-bar {
+  background: var(--mint);
+}
+.slotTile progress::-webkit-progress-value {
+  background: var(--pine);
+  border-radius: 8px;
+}
+.extraSlot {
+  margin: 13px auto 0;
+  display: block;
+}
+.recent {
+  padding: 26px 0;
+}
+.recent .macTitle {
+  margin-bottom: 8px;
+}
+.danger {
+  color: #a04c34;
+}
+#titleForm input,
+.cropForm input:not([type='checkbox']),
+.cropForm textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  margin: 6px 0 0;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#titleForm input {
+  margin-top: 16px;
+}
+dialog.cropDialog {
+  width: min(1040px, 94vw);
+  max-width: none;
+  padding: 24px 26px;
+  max-height: 95vh;
+}
+.editor,
+.cardEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: 28px;
+  align-items: center;
+  margin-top: 18px;
+}
+.cropStage {
+  background: #eae8dd;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  height: min(61dvh, 548px);
+  overflow: hidden;
+}
+#cropView {
+  display: block;
+  width: auto;
+  height: auto;
+  max-height: min(61dvh, 548px);
+  max-width: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#cropView:active {
+  cursor: grabbing;
+}
+.zoomRow {
+  font-size: 13px;
+  margin: 14px 0 0;
+  color: var(--pine);
+}
+.zoomRow svg {
+  width: 18px;
+}
+.zoomRow input {
+  min-width: 0;
+  flex: 1;
+}
+.zoomRow output {
+  min-width: 4ch;
+}
+.cropDialog input,
+.preferencesMac input {
+  accent-color: var(--pine);
+}
+.cropForm {
+  font-size: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.cropForm .cta,
+.cropForm .secondary {
+  width: 100%;
+  margin: 0;
+  max-width: none;
+}
+.segments {
+  gap: 4px;
+  padding: 4px;
+  background: var(--bg);
+  border-radius: 13px;
+}
+.segments button {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  font-size: 13px;
+  color: var(--sub);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.segments button[aria-pressed='true'] {
+  background: var(--pine);
+  color: var(--paper);
+}
+.cropForm small {
+  font-size: 12px;
+}
+#printPreview {
+  width: 100%;
+  height: min(68dvh, 620px);
+  object-fit: contain;
+  background: #84735814;
+  border-radius: 14px;
+}
+#exportStatus {
+  color: var(--pine);
+}
+dialog.preferencesMac {
+  width: min(520px, 90vw);
+}
+.presetList {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.presetList button {
+  background: var(--mint);
+  font-size: 13px;
+  padding: 8px 11px;
+}
+.preferencesMac h3 {
+  margin: 12px 0 7px;
+  font-size: 15px;
+}
+.controlLine {
+  font-size: 14px;
+  gap: 15px;
+  margin-top: 16px;
+}
+.controlLine input {
+  margin-left: auto;
+  width: 48%;
+}
+.controlLine output {
+  font-size: 13px;
+  text-align: right;
+  min-width: 5ch;
+}
+#rightDock {
+  position: relative;
+}
+#dockHandle {
+  position: absolute;
+  inset: 5px auto 5px -12px;
+  width: 15px;
+  cursor: col-resize;
+}
+#dockHandle:hover:before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 40%;
+  height: 20%;
+  width: 3px;
+  border-radius: 10px;
+  background: var(--pine);
+}
+#rightDock #miniature {
+  width: min(var(--ref, 100%), 31dvh);
+  aspect-ratio: var(--ratio, 1);
+  max-height: 31dvh;
+  max-width: calc(31dvh * var(--ratio, 1));
+}
+#rightDock #miniature img {
+  object-fit: contain;
+}
+#app.game :is(#field, #board) {
+  filter: brightness(var(--lightness, 1));
+}
+#app.game:not(.desk) #mat {
+  width: min(var(--size), var(--size) * var(--ratio, 1));
+  height: min(var(--size), var(--size) / var(--ratio, 1));
+  margin: auto;
+}
+#app.game:not(.desk) .play > div:first-child {
+  width: var(--size);
+}
+#app.game .top > b {
+  max-width: calc(100vw - 500px);
+  text-align: center;
+}
+#app .memory-links {
+  flex-wrap: wrap;
+}
+#app .memory-links button {
+  min-width: 85px;
+  font-size: 13px;
+}
+#app .memory-links svg {
+  width: 15px;
+}
+#app #framed.rectArt {
+  aspect-ratio: auto;
+  height: auto;
+  width: min(52vw, 71vh * var(--artRatio));
+  max-width: 100%;
+}
+#app #framed.rectArt img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--artRatio);
+  object-fit: contain;
+}
+#app.admiring #framed.rectArt {
+  width: min(88vw, 85vh * var(--artRatio));
+}
+#app .choose .print img,
+dialog.photo img {
+  object-fit: contain;
+}
+@media (max-height: 680px) {
+  .cropForm {
+    gap: 10px;
+  }
+  .cropStage {
+    height: 62vh;
+  }
+  dialog.cropDialog {
+    padding: 17px 22px;
+  }
+  .editor,
+  .cardEditor {
+    margin-top: 10px;
+  }
+  .macTitle {
+    margin: 0 0 16px;
+  }
+}
+@media (max-width: 1030px) {
+  .macGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .tileLine {
+    font-size: 13px;
+  }
+  .macTitle h1 {
+    font-size: 26px;
+  }
+  .editor,
+  .cardEditor {
+    gap: 18px;
+  }
+}

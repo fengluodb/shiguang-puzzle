@@ -61,5 +61,6 @@ module.exports = function adapt(name, source) {
     },`,
     );
   }
-  return source;
+  require('./integrate.cjs')(name, change, after);
+  return require('./rect.cjs')(name, source);
 };

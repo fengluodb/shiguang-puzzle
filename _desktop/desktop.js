@@ -66,7 +66,8 @@ const desktopUI = (() => {
     }
   }
   function toggle() {
-    app.classList.toggle('folded');
+    data.mac.folded = app.classList.toggle('folded');
+    save();
     sync();
   }
   function show(e, entries) {

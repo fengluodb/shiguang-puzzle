@@ -10,19 +10,48 @@ async function openDesktop(t, width = 1160, height = 760) {
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
-  p.setDefaultTimeout(6500);
+  p.setDefaultTimeout(12000);
+  p.setDefaultNavigationTimeout(60000);
   await p.addInitScript(() => {
     window.__TAURI__ = {
       core: {
-        invoke: async (cmd, { index, value } = {}) => {
+        convertFileSrc: (address) => localStorage.getItem(address),
+        invoke: async (
+          cmd,
+          { index, value, key, original, thumb, mime, encoded, kind, discard = [], action } = {},
+        ) => {
+          if (cmd === 'import_photo') {
+            localStorage.setItem('thumb-' + key, 'data:image/jpeg;base64,' + thumb);
+            localStorage.setItem('photo-' + key, 'data:' + mime + ';base64,' + original);
+            return;
+          }
+          if (cmd === 'read_photo') return localStorage.getItem('photo-' + key);
+          if (cmd === 'export_png') {
+            window.lastExport = { kind, size: encoded.length };
+            return 'ok';
+          }
+          if (cmd === 'backups') {
+            if (action === 'save') localStorage.setItem('backup', localStorage.getItem(0));
+            if (action === 'manual') localStorage.setItem(0, localStorage.getItem('backup'));
+            return [localStorage.getItem('backup') ? 1 : 0, 0, 0];
+          }
           if (cmd === 'load_records') return [0, 1].map((i) => localStorage.getItem(i));
-          if (cmd === 'write_record') return localStorage.setItem(index, value);
+          if (cmd === 'write_record') {
+            for (const k of discard) {
+              if (value.includes(k)) throw Error('Media still referenced');
+              localStorage.removeItem('thumb-' + k);
+              localStorage.removeItem('photo-' + k);
+            }
+            return localStorage.setItem(index, value);
+          }
           throw Error(cmd);
         },
       },
     };
   });
-  await p.goto(pathToFileURL(path.join(__dirname, 'web/index.html')).href);
+  await p.goto(pathToFileURL(path.join(__dirname, 'web/index.html')).href, {
+    waitUntil: 'domcontentloaded',
+  });
   await p.waitForSelector('#welcome');
   await p.evaluate(() => {
     data.mute = true;
@@ -128,7 +157,7 @@ test('Right click, cancel, stash, undo and drag back survive a restart', async (
   await p.mouse.up();
   await p.waitForSelector('#shelfItems button');
   await p.evaluate(() => desktopStorage.flushed());
-  await p.reload();
+  await p.reload({ waitUntil: 'domcontentloaded' });
   await p.click('.poster');
   await p.waitForSelector('#shelfItems button');
   await p.dragAndDrop('#shelfItems button', '#field');
@@ -172,4 +201,164 @@ test('Guided mode has cursor zoom and contextual hints', async (t) => {
   await p.locator('.piece').first().click({ button: 'right' });
   await p.click('#pieceMenu button:first-child');
   assert.equal(await p.evaluate(() => hint >= 0 && hint === selected), true);
+});
+
+const click = (p, action) =>
+  p
+    .locator('[data-click="' + action + '"]')
+    .first()
+    .click();
+async function importTest(p) {
+  await p.click('#albumsTab');
+  await click(p, 'folderNew');
+  await p.fill('#newName', '旅途 & <山>');
+  await p.click('#titleForm button');
+  await p.setInputFiles(
+    '#file',
+    ['bay.jpg', 'cat.jpg', 'tea.jpg'].map((f) => path.join(__dirname, '../thumbs', f)),
+  );
+  await p.waitForFunction(() => document.querySelectorAll('.photoCover').length === 3);
+  await p.evaluate(() =>
+    Promise.all([...document.querySelectorAll('.photoCover img')].map((i) => i.decode())),
+  );
+}
+test('Private photos, portrait crop, independent saves, favorites and recovery', async (t) => {
+  const p = await openDesktop(t);
+  await importTest(p);
+  const k = await p.evaluate(() => data.photos[0].key);
+  await click(p, 'like:' + k);
+  await shot(p, 'albums');
+  await click(p, 'folder:liked');
+  assert.equal(await p.locator('.photoCover').count(), 1);
+  await click(p, 'crop:' + k);
+  await p.waitForSelector('#cropView');
+  await click(p, 'ratio:3');
+  await p.fill('#cropTitle', '在山里 <1>');
+  await p.hover('#cropView');
+  await p.mouse.wheel(0, -120);
+  await p.waitForFunction(() => +$('cropZoom').value > 1);
+  await shot(p, 'crop');
+  await click(p, 'make');
+  await p.waitForFunction(() => desk?.ready());
+  await p.evaluate(() => {
+    desk.suggest(2);
+    desk.zoom();
+  });
+  const original = await p.evaluate(() => ({
+    key: key(),
+    groups: job.groups.length,
+    ratio: album.ratio(),
+    total: job.h.length,
+  }));
+  assert.equal(original.ratio, 0.75);
+  assert.equal(original.total - 1, original.groups);
+  await shot(p, 'portrait');
+  await p.evaluate(() => go('saves'));
+  await click(p, 'slot:' + original.key);
+  await click(p, 'another:' + original.key);
+  await p.fill('#newName', '第二局');
+  await p.click('#titleForm button');
+  await p.waitForFunction(() => desk?.ready());
+  assert.equal(await p.evaluate(() => job.groups.length), original.total);
+  await p.evaluate(() => go('saves'));
+  await shot(p, 'slots');
+  const second = await p.evaluate(() => Object.keys(data.jobs).at(-1));
+  assert.notEqual(second, original.key);
+  await click(p, 'slot:' + second);
+  await click(p, 'slotName:' + second);
+  await p.fill('#newName', '另一局');
+  await p.click('#titleForm button');
+  await click(p, 'backup');
+  await click(p, 'snapshot');
+  await p.waitForSelector('[data-click="restore:manual"]');
+  await p.keyboard.press('Escape');
+  await click(p, 'slot:' + second);
+  await click(p, 'remove:' + second);
+  await p.click('#commitAction');
+  await p.waitForFunction(() => Object.keys(data.jobs).length === 1);
+  await click(p, 'backup');
+  await click(p, 'restore:manual');
+  await p.click('#commitAction');
+  await p.waitForSelector('#welcome');
+  await p.click('#savesTab');
+  await p.waitForSelector('.slotTile');
+  assert.equal(await p.locator('.slotTile').count(), 2);
+  assert.equal(await p.evaluate((k) => data.jobs[k].title, second), '另一局');
+  await p.click('#albumsTab');
+  await click(p, 'manage:' + k);
+  await click(p, 'deletePhoto:' + k);
+  await p.click('#commitAction');
+  await p.waitForFunction(
+    (key) => !data.photos.some((p) => p.key === key) && !localStorage.getItem('photo-' + key),
+    k,
+  );
+  await p.click('#savesTab');
+  await click(p, 'resume:' + original.key);
+  await p.waitForFunction(() => desk?.ready());
+  assert.equal(await p.evaluate(() => job.groups.length), original.groups);
+  await p.evaluate(() => {
+    for (let i = 0; i < 100 && !finished; i++) desk.suggest(2);
+  });
+  await p.waitForSelector('#framed');
+  await p.click('#framed');
+  await p.click('#playFilm');
+  await p.waitForSelector('#filmCanvas');
+  await p.keyboard.press('Escape');
+  await click(p, 'souvenir');
+  await p.fill('#cardNote', '窗前的山');
+  await click(p, 'frame:3');
+  await shot(p, 'keepsake');
+  await p.click('#savePrint');
+  await p.waitForFunction(() => window.lastExport?.kind === 'card');
+  assert.ok(await p.evaluate(() => window.lastExport.size > 5000));
+  await p.click('#wall');
+  await p.waitForFunction(() => window.lastExport?.kind === 'wall');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => go('home'));
+  assert.equal(await p.evaluate(() => Object.keys(data.jobs).length), 1);
+});
+test('Guided rectangular gameplay, area, dock and saved atmosphere on a compact Mac', async (t) => {
+  const p = await openDesktop(t, 840, 600);
+  await importTest(p);
+  await p.locator('.photoCover').first().click();
+  await click(p, 'ratio:4');
+  await click(p, 'mode:easy');
+  await shot(p, 'cropSmall');
+  await click(p, 'make');
+  await p.waitForSelector('.piece');
+  await shot(p, 'wide');
+  assert.equal(await p.evaluate(() => job.h.length < n * n), true);
+  await p.click('#zoneButton');
+  await p.click('[data-area="3"]');
+  await p.evaluate(() => tips(2));
+  assert.equal(await p.evaluate(() => job.done.length), 1);
+  await p.click('#tool-box');
+  await click(p, 'customize');
+  await click(p, 'preset:2');
+  await click(p, 'snap:2');
+  await click(p, 'savePreset');
+  await p.fill('#newName', '林间');
+  await p.click('#titleForm button');
+  await click(p, 'donePrefs');
+  await p.click('#foldDock');
+  await p.evaluate(async () => {
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.click('.poster');
+  await p.waitForSelector('.piece');
+  assert.deepEqual(
+    await p.evaluate(() => [
+      data.mac.presets.length,
+      data.mac.snap,
+      data.mac.folded,
+      job.done.length,
+    ]),
+    [1, 1.48, true, 1],
+  );
+  await p.evaluate(() => {
+    for (const i of job.order) place(i, i);
+  });
+  await p.waitForSelector('#framed');
 });
