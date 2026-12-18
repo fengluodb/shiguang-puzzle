@@ -10,8 +10,8 @@
  <key>CFBundleIdentifier</key><string>com.fengluodb.shiguang-puzzle</string>
  <key>CFBundleIconFile</key><string>AppIcon.icns</string>
  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
- <key>CFBundleShortVersionString</key><string>0.7.1</string>
- <key>CFBundleVersion</key><string>8</string>
+ <key>CFBundleShortVersionString</key><string>0.7.2</string>
+ <key>CFBundleVersion</key><string>9</string>
  <key>CFBundlePackageType</key><string>APPL</string>
  <key>LSMinimumSystemVersion</key><string>13.0</string>
  <key>LSApplicationCategoryType</key><string>public.app-category.puzzle-games</string>

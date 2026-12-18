@@ -16,7 +16,7 @@ const spaces = (() => {
   ];
   const defaults = () => ({
     theme: 0,
-    decor: true,
+    decor: false,
     cat: false,
     positions: {},
     disabled: [],
@@ -30,18 +30,21 @@ const spaces = (() => {
     stereo: 45,
   });
   function init() {
-    // 0.7.0 also enabled the mat when changing a swatch, margin or position.
-    // Keep those choices, but require an explicit opt-in once after upgrading.
-    if (data.padOptInVersion) return;
+    // Earlier versions enabled the mat when editing it and props when switching
+    // themes. Migrate each setting once, preserving all other customizations.
+    if (data.padOptInVersion && data.decorOptInVersion) return;
     for (const entry of [
       data,
       data.newSpace,
       ...Object.values(data.jobs),
       ...(data.spaces || []).map((s) => s.state),
     ]) {
-      if (entry?.corner) entry.corner.pad = false;
+      if (!entry?.corner) continue;
+      if (!data.padOptInVersion) entry.corner.pad = false;
+      if (!data.decorOptInVersion) entry.corner.decor = false;
     }
     data.padOptInVersion = 1;
+    data.decorOptInVersion = 1;
   }
   const current = () => (data.corner ??= defaults());
   let listening, stage, rects;
@@ -49,7 +52,7 @@ const spaces = (() => {
   function theme(i, state) {
     macStudio.theme(i, state);
     state.corner ??= defaults();
-    Object.assign(state.corner, { theme: i, positions: {}, disabled: [], decor: true });
+    Object.assign(state.corner, { theme: i, positions: {}, disabled: [] });
     if (state === data && screenId === 'game') mount();
   }
   function capture() {
@@ -88,7 +91,7 @@ const spaces = (() => {
           job.underlay = preset.underlay;
         }
       } else data.corner = defaults();
-    } else data.corner = { ...defaults(), decor: false };
+    } else data.corner = defaults();
   }
   function snapshot() {
     const { presets, ...mac } = data.mac,
@@ -104,7 +107,7 @@ const spaces = (() => {
       room: data.room,
       finish: data.finish,
       stillLight: data.stillLight,
-      corner: screenId === 'game' ? current() : { ...current(), pad: false },
+      corner: screenId === 'game' ? current() : { ...current(), pad: false, decor: false },
       trays,
       underlay: active ? job.underlay || 0 : data.newSpace?.underlay || 0,
     });
@@ -168,6 +171,8 @@ const spaces = (() => {
     return true;
   }
   function decorate(el, c, edit = false) {
+    el.replaceChildren();
+    if (!c.decor) return;
     const items = themes[c.theme][2].split(' ').concat('cat');
     const positions = [
       [5, 10],
@@ -175,9 +180,8 @@ const spaces = (() => {
       [4, 88],
       [92, 87],
     ];
-    el.replaceChildren();
     items.forEach((key, i) => {
-      if (key === 'cat' ? !c.cat : !c.decor || c.disabled.includes(key)) return;
+      if (key === 'cat' ? !c.cat : c.disabled.includes(key)) return;
       const prop = document.createElement('div');
       prop.className = 'prop ' + key;
       prop.title = cornerArt.names[key];
@@ -224,7 +228,8 @@ const spaces = (() => {
   function mount() {
     if (!$('field')) return;
     stage?.remove();
-    rects = null;
+    dispose();
+    if (!current().decor) return;
     stage = document.createElement('div');
     stage.className = 'stageProps';
     stage.setAttribute('aria-hidden', 'true');
@@ -290,7 +295,7 @@ const spaces = (() => {
       head('我的空间') +
         `<div id="sceneTiles">${themes.map(([title, file], i) => `<button data-space="${i}"><img src="thumbs/${file}.jpg" alt="">${title}</button>`).join('')}</div>
  <div class="spaceColumns"><section><div class="spaceView"><div id="previewPad"></div><div id="propEdit"></div></div>
- <div id="objectSwitch"></div><small>拖动预览中的物件调整位置。小窗与纯净模式自动收起装饰。</small>
+ <div id="objectSwitch"></div><small id="decorHelp"></small>
  <label class="stereoLine">立体声<input id="direction" type="range" min="0" max="100"><output id="panAmount"></output></label>
  <div class="spacePair"><input id="spaceName" maxlength="18" placeholder="给这个角落取个名字" aria-label="空间名称"><button id="saveSpace">保存空间</button></div>
  <div id="savedSpaces"></div></section>
@@ -325,28 +330,25 @@ const spaces = (() => {
       pad.style.width = c.scale * 27 + '%';
       const items = themes[c.theme][2].split(' ');
       $('objectSwitch').innerHTML =
-        btn('decor', '摆件', c.decor) +
-        items
-          .map((k) => btn('obj' + k, cornerArt.names[k], c.decor && !c.disabled.includes(k)))
-          .join('') +
-        btn('petCat', '团子', c.cat);
-      $('decor').onclick = () => {
-        c.decor = !c.decor;
-        render();
-      };
-      $('petCat').onclick = () => {
-        c.cat = !c.cat;
-        render();
-      };
-      for (const k of items)
-        $('obj' + k).onclick = () => {
-          c.disabled =
-            c.decor && !c.disabled.includes(k)
-              ? [...c.disabled, k]
-              : c.disabled.filter((v) => v !== k);
-          c.decor = true;
-          render();
-        };
+        btn('decor', c.decor ? '摆件 · 已开启' : '摆件 · 已关闭', c.decor) +
+        (c.decor
+          ? items.map((k) => btn('obj' + k, cornerArt.names[k], !c.disabled.includes(k))).join('') +
+            btn('petCat', '团子', c.cat)
+          : '');
+      $('decorHelp').textContent = c.decor
+        ? '拖动预览中的物件调整位置。小窗与纯净模式自动收起摆件。'
+        : '开启后可挑选桌面摆件，也可以让小猫团子陪你拼图。';
+      toggle('decor', 'decor');
+      if (c.decor) {
+        toggle('petCat', 'cat');
+        for (const k of items)
+          $('obj' + k).onclick = () => {
+            c.disabled = c.disabled.includes(k)
+              ? c.disabled.filter((v) => v !== k)
+              : [...c.disabled, k];
+            render();
+          };
+      }
       $('direction').value = c.stereo;
       $('direction').oninput = () => {
         c.stereo = +$('direction').value;

@@ -1114,6 +1114,7 @@ test('Corner profiles, movable mat, navigation, ambience escape and restoration'
   const p = await openDesktop(t, 1320, 850);
   await p.click('#spacesHome');
   await p.click('[data-space="1"]');
+  await p.click('#decor');
   await p.click('#petCat');
   await p.click('#padOn');
   await p.click('#mapOn');
@@ -1261,6 +1262,7 @@ test('Corner small window, silent audio preview, compact layout and all six them
   const p = await openDesktop(t, 840, 600);
   await start(p, true);
   await p.click('#spacesGame');
+  await p.click('#decor');
   for (let i = 0; i < 6; i++) {
     await p.click('[data-space="' + i + '"]');
     assert.equal(await p.locator('#propEdit svg').count(), 3);
@@ -1379,4 +1381,106 @@ test('Mat upgrade clears inherited flags once, keeping customizations and puzzle
   });
   await resume();
   assert.equal(await p.evaluate(() => spaces.current().pad), true);
+});
+
+test('Decorations stay off through scene changes and disappear completely when disabled', async (t) => {
+  const p = await openDesktop(t);
+  const off = async () => {
+    assert.equal(await p.getAttribute('#decor', 'aria-pressed'), 'false');
+    assert.equal(await p.locator('#propEdit .prop,#petCat,#objectSwitch [id^=obj]').count(), 0);
+  };
+  await p.click('#spacesHome');
+  await off();
+  for (let i = 0; i < 6; i++) {
+    await p.click('[data-space="' + i + '"]');
+    await off();
+  }
+  await p.click('#applySpace');
+  await start(p, true);
+  assert.equal(await p.locator('.stageProps').count(), 0);
+  const before = await p.evaluate(() => [job.groups, desk.view()]);
+  await p.evaluate(() => spaces.theme(1, data));
+  assert.equal(await p.locator('.stageProps').count(), 0);
+  await p.click('#spacesGame');
+  await off();
+  await shot(p, 'decorOff72');
+  await p.click('#decor');
+  await p.click('#petCat');
+  await p.click('#objbook');
+  await p.click('#applySpace');
+  assert.equal(await p.locator('.stageProps .prop').count(), 3);
+  assert.equal(await p.locator('.stageProps .cat').count(), 1);
+  await p.click('#spacesGame');
+  await p.click('#decor');
+  await off();
+  await p.click('#applySpace');
+  assert.equal(await p.locator('.stageProps').count(), 0);
+  assert.deepEqual(await p.evaluate(() => [job.groups, desk.view()]), before);
+  await shot(p, 'deskOff72');
+  await p.click('#spacesGame');
+  await p.click('#enjoy');
+  assert.equal(await p.locator('#lifeStill .prop').count(), 0);
+  await p.click('#backFromRest');
+  await p.waitForFunction(() => !spaces.listening);
+  await p.click('#spacesGame');
+  await p.click('#decor');
+  assert.equal(await p.locator('#propEdit .cat').count(), 1);
+  assert.equal(await p.locator('#propEdit .book').count(), 0);
+});
+test('Decor upgrade hides old props once without resetting the mat or layout', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await p.evaluate(() => {
+    Object.assign(spaces.current(), {
+      decor: true,
+      cat: true,
+      pad: true,
+      positions: { plant: [13, 22] },
+      disabled: ['book'],
+    });
+    save();
+  });
+  await p.click('#spacesGame');
+  await p.click('#saveSpace');
+  await p.click('#applySpace');
+  const k = await p.evaluate(async () => {
+    const k = key();
+    go('home');
+    data.newSpace = structuredClone(data.spaces[0].state);
+    delete data.decorOptInVersion;
+    save();
+    await desktopStorage.flushed();
+    return k;
+  });
+  async function resume() {
+    await p.reload({ waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#welcome');
+    await p.evaluate(() => go('saves'));
+    await click(p, 'resume:' + k);
+    await p.waitForFunction(() => desk?.ready());
+  }
+  await resume();
+  assert.deepEqual(
+    await p.evaluate(() => [
+      spaces.current().decor,
+      spaces.current().pad,
+      data.spaces[0].state.corner.decor,
+      data.newSpace.corner.decor,
+    ]),
+    [false, true, false, false],
+  );
+  assert.equal(await p.locator('.stageProps').count(), 0);
+  await p.click('#spacesGame');
+  await p.click('#savedSpaces button:first-child');
+  assert.equal(await p.getAttribute('#decor', 'aria-pressed'), 'false');
+  await p.click('#decor');
+  await p.click('#applySpace');
+  await p.evaluate(async () => {
+    go('home');
+    await desktopStorage.flushed();
+  });
+  await resume();
+  assert.equal(await p.locator('.stageProps .cat').count(), 1);
+  assert.equal(await p.locator('.stageProps .book').count(), 0);
+  assert.deepEqual(await p.evaluate(() => spaces.current().positions.plant), [13, 22]);
 });

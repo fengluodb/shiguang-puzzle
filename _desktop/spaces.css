@@ -129,6 +129,9 @@
 #objectSwitch button {
   padding: 6px 2px;
 }
+#objectSwitch #decor[aria-pressed='true'] {
+  flex: 0 0 102px;
+}
 #matOptions {
   border-left: 1px solid var(--line);
   padding-left: 22px;

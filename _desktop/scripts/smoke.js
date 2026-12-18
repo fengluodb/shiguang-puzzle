@@ -186,6 +186,8 @@
       window.gameAction('undo');
       check(job.groups.length === 36, 'Mac Edit menu undo');
       $('spacesGame').click();
+      check(!document.querySelector('.stageProps') && !$('petCat'), 'Decorations should start off');
+      $('decor').click();
       $('petCat').click();
       $('spaceName').value = '静静坐一会儿';
       $('saveSpace').click();
