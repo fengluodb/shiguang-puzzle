@@ -72,7 +72,7 @@ const macStudio = (() => {
     dialog(
       head('我的拼图桌') +
         `<div class="presetList">${scenes.map(([label], i) => button('preset:' + i, label)).join('')}</div>
-   <h3>碎片吸附</h3><div class="segments">${['精确', '自然', '宽松'].map((t, i) => button('snap:' + i, t)).join('')}</div>
+   ${calm.options()}<h3>碎片吸附</h3><div class="segments">${['精确', '自然', '宽松'].map((t, i) => button('snap:' + i, t)).join('')}</div>
    ${range('reference', '参考图大小', 55, 100, 5)}
    ${range('brightness', '桌面亮度', 0.65, 1.2, 0.05)}
    ${range('shadow', '碎片阴影', 0, 1.5, 0.1)}
@@ -82,6 +82,7 @@ const macStudio = (() => {
    ${button('donePrefs', '完成', 'cta')}`,
     );
     modal.className = 'preferencesMac';
+    calm.bindOptions();
     modal.querySelectorAll('[data-pref]').forEach((node) => {
       const key = node.dataset.pref;
       const update = () =>
@@ -221,7 +222,8 @@ const macStudio = (() => {
       const [, finish, scene, night, brightness] = scenes[i];
       data.room = -2;
       data.finish = finish;
-      Object.assign(data.quiet, { scene, night });
+      Object.assign(data.quiet, { scene, night, layers: null });
+      data.calm.light = [0, 1, 2, 4, 3][i];
       data.mac.brightness = brightness;
       sync();
     },
@@ -234,6 +236,7 @@ const macStudio = (() => {
           finish: data.finish,
           room: data.room,
           quiet: { ...data.quiet },
+          light: data.calm.light,
           mute: data.mute,
         });
         sync();
@@ -242,7 +245,8 @@ const macStudio = (() => {
       const a = data.mac.presets[i];
       Object.assign(data.mac, a.mac);
       Object.assign(data, { finish: a.finish, room: a.room, mute: a.mute });
-      Object.assign(data.quiet, a.quiet);
+      Object.assign(data.quiet, { layers: null }, a.quiet);
+      data.calm.light = a.light ?? -1;
       sync();
     },
     delPreset: (i) => {

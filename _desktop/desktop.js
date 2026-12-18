@@ -93,8 +93,9 @@ const desktopUI = (() => {
   }
   function freeMenu(e) {
     const g = desk.selectAt(e);
-    if (!g) return;
+    if (!g) return desk.hasLocks() && show(e, [['unlock', '解锁所有组合', desk.unlockAll]]);
     show(e, [
+      desk.hasLocks() && ['unlock', '解锁所有组合', desk.unlockAll],
       ['zoom', '居中查看', desk.inspect],
       ['bulb', '看看相邻碎片', () => desk.suggest(1)],
       g.ids.length > 1 && [
@@ -103,7 +104,7 @@ const desktopUI = (() => {
         () => $('pinGroup').click(),
       ],
       !job.zone && !g.locked && ['shelf', '放入托盘', () => $('shelfSave').click()],
-      !job.zone && ['box', '移到分类盒…', () => openBoxes(g)],
+      !job.zone && !g.locked && ['box', '移到分类盒…', () => openBoxes(g)],
     ]);
   }
   function guidedMenu(e) {
@@ -177,7 +178,7 @@ const desktopUI = (() => {
           (free
             ? '拖动空白处或按住中键平移。双击碎片居中查看，双击空白回到全览。按 ⌘Z 撤回。'
             : '放大后按住中键平移，点「复位」查看全图。') +
-          '</p><p>按住空格查看原图，Tab 收放参考栏，H 查看提示，F 切换沉浸模式。</p></div>',
+          '</p><p>按住空格查看原图，Tab 收放参考栏，H 查看提示，F 切换沉浸，Shift + F 切换纯净模式。底部停留呼出工具，右侧停留打开侧栏，Esc 退出。</p><p>B 打开托盘，M 静音，P 休息。自由模式按住 Option 查看细节，0 回到全览。</p></div>',
       );
     $('zoneButton').insertAdjacentHTML(
       'afterend',
@@ -187,7 +188,7 @@ const desktopUI = (() => {
     if (free) {
       app.append(dock);
       $('tool-shelf').onclick = () => {
-        if (app.classList.contains('immersed')) return openBoxes(null, 1);
+        if (app.classList.contains('immersed')) return calm.toggleDock();
         desk.toggleShelf();
       };
       dock.insertAdjacentHTML(

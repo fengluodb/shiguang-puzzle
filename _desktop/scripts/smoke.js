@@ -23,8 +23,13 @@
         () => window.gameAction && document.querySelector('.poster'),
         'Home: ' + document.body.innerText.slice(0, 100),
       );
+      data.calm.intro = false;
       check(location.protocol === 'tauri:', 'Expected embedded assets');
       if (data.jobs['0-6-free']) {
+        check(
+          data.quiet.layers?.[1] === 40 && data.calm.light === 2,
+          'Mixer and lighting preferences lost',
+        );
         check(data.photos.length === 1, 'Album metadata missing');
         const stored = await album.image(album.asset(data.photos[0].key, true));
         check(stored.naturalWidth === 440, 'Thumbnail missing');
@@ -32,6 +37,7 @@
         check(restored.naturalWidth === 800, 'Original missing');
         document.querySelector('.poster').click();
         await wait(() => desk?.ready(), 'Resume');
+        check(!modal.open, 'Intro on resume');
         check(
           job.n === 6 && job.zone?.index === 3 && job.groups.length === 35,
           'Free desk not restored',
@@ -121,7 +127,28 @@
       check(!panel.clientWidth, 'Collapse reference');
       $('foldDock').click();
       check(panel.clientWidth && !$('shelfPanel').hidden, 'Restore shelf');
+      $('pureMode').click();
+      check(app.classList.contains('pure') && !panel.clientWidth, 'Pure mode');
+      calm.toggleDock();
+      check(panel.clientWidth && !$('shelfPanel').hidden, 'Immersive shelf');
+      studio.leave();
+      check(!app.classList.contains('pure') && panel.clientWidth, 'Leave pure mode');
+      data.calm.light = 2;
+      calm.light();
+      check($('sunlight').dataset.light === '2', 'Lighting');
+      openQuiet();
+      const slider = modal.querySelector('[data-level="1"]');
+      slider.value = 40;
+      slider.dispatchEvent(new Event('input'));
+      slider.dispatchEvent(new Event('change'));
+      check(mixer.levels()[0] === 100 && mixer.levels()[1] === 40, 'Independent mix');
+      modal.close();
       desk.suggest(2);
+      const group = job.groups.find((g) => g.ids.length === 2);
+      const pos = [group.x, group.y];
+      desk.tidy();
+      check(group.x === pos[0] && group.y === pos[1], 'Tidy moved an assembly');
+      desk.undo();
       check(job.groups.length === 35, 'Join before undo');
       window.gameAction('undo');
       check(job.groups.length === 36, 'Mac Edit menu undo');

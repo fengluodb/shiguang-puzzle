@@ -1,6 +1,22 @@
-# 拾光拼图 Desktop V0.3「我的时光相册」
+# 拾光拼图 Desktop V0.4「沉浸时光」
 
 适用于 macOS 13 及以上的 Apple 芯片 Mac。打开 DMG，将「拾光拼图」拖到「应用程序」，推出磁盘映像后运行。应用使用本地临时签名，尚未通过 Developer ID 签名或 Apple 公证。游戏不需要联网或登录。
+
+## 沉浸时光
+
+| 想做什么 | 操作 |
+| --- | --- |
+| 清空界面 | 点「纯净」或按 ⇧F。再按一次或按 Esc 退出。有弹窗时先按 Esc 关闭弹窗。 |
+| 隐藏大部分按钮 | 按 F 切换沉浸模式，原位置保留退出按钮。通过 macOS「窗口」菜单可单独切换全屏。 |
+| 临时使用工具 | 指针在底边或右边停留，分别唤出工具和侧栏。Tab 或 B 收放侧栏，拖动时不会从边缘唤出。 |
+| 看清细节 | 在自由拼图里按住 Option 指向碎片。太阳按钮里可以改为悬停 0.4 秒自动放大或关闭。按 0 回到全览。 |
+| 整理散片 | 「整理」只移动可见散片，保留组合、托盘与分类盒。右键可分别锁定多个组合或全部解锁。两组锁定的拼图要合并时，先解锁其中一组。按 ⌘Z 撤回。 |
+| 调整声音 | M 切换静音。点声波图标混合六路音景、切换四种合成伴奏，调节环境总音量、背景音乐与操作音量。「保存混音」支持命名和复用。选择场景或「跟随画作」会切回单一音景。 |
+| 中途离开 | P 休息，保留进度并暂停计时。休息时可选择是否保留声音。新局开场可点击跳过，续拼直接回桌。完成后移动鼠标查看收藏入口，也可直接点画面。 |
+
+点击太阳设置光影。默认跟随场景，可单独选晨光、雨窗、林间、炉火、深夜或雪夜，也可关闭。选择「当地时间」后按本机时间切换，6 点晨光、10 点林间、16 点炉火、19 点台灯、23 点雪夜、零点回到台灯。时间选项只影响光影，保留桌面材质和混音。
+
+光影在拼图画布下方独立运行，隐藏时暂停。节能模式与系统减少动态效果会静止光影并跳过开场。应用按需读取五段内置录音，风雪使用合成音，解码失败也有合成音可用。播放中的音轨共用音频上下文，调音量时不会重启音轨。离开游戏后释放缓存。
 
 ## 我的相册
 
@@ -19,7 +35,7 @@
 
 ## 本地存储和恢复
 
-V0.3 从空相册开始，不迁移或删除旧版的 progress.json 和 photo.b64。新资料库位于：
+V0.4 继续使用 V0.3 的本地相册和存档。更早的 progress.json 和 photo.b64 保持原样。资料库路径如下。
 
 ```
 ~/Library/Application Support/com.fengluodb.shiguang-puzzle/Albums-v3/
@@ -40,7 +56,7 @@ npm install --no-save --package-lock=false playwright@1.62.1
 npx playwright install chromium
 node --test --test-concurrency=2 *.test.cjs
 node _desktop/scripts/prepare.cjs
-node --test _desktop/desktop.test.cjs
+node --test _desktop/arrange.test.cjs _desktop/desktop.test.cjs
 ```
 
 使用 macOS Command Line Tools、Rust、Node.js 和 Python 3。在仓库根目录执行下列命令。
@@ -53,7 +69,7 @@ SHIGUANG_TEST_WINDOW=1 ./scripts/smoke.sh
 cargo run --locked --release
 ```
 
-smoke.sh 使用独立的临时数据库启动两次 WebKit，验证本地导入、竖向切片、图片读取、导出、拼合、重启、日记及声音。正式构建不含测试入口。
+smoke.sh 使用独立的临时数据库启动两次 WebKit，验证纯净模式、托盘、混音和光影恢复、整理、本地导入、竖向切片、图片读取、导出、拼合、重启、日记及声音。正式构建不含测试入口。
 
 ```sh
 python3 -m venv target/dmgtools
@@ -64,6 +80,6 @@ DMGBUILD="$PWD/target/dmgtools/bin/dmgbuild" ./scripts/package.sh
 
 ## CI 和版本发布
 
-向 main 提交、发起合并请求或手动启动工作流会运行两组浏览器用例及 macOS 构建。工作流检查 SQLite 事务、备份恢复、WebKit 运行、签名、磁盘映像和安装内容，保存 DMG 和 SHA-256 文件 14 天。GitHub Pages 沿用原部署方式。
+向 main 提交、发起合并请求或手动启动工作流会运行两组浏览器用例及 macOS 构建。桌面测试覆盖矩形拼图的散片间距、多组锁定、拖动防误触、混音和空闲画布重绘。工作流检查 SQLite 事务、备份恢复、WebKit 运行、签名、磁盘映像和安装内容，保存 DMG 和 SHA-256 文件 14 天。GitHub Pages 沿用原部署方式。
 
 只有推送匹配版本的 desktop-v* 标签且全部检查通过后，工作流才创建 GitHub Release。版本须与 Cargo.toml、Cargo.lock、tauri.conf.json 和 Info.plist 一致。发布任务只读取本次构建产物，重新验证 SHA-256 后上传。

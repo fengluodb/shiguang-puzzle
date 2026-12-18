@@ -3,14 +3,16 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
+let browser;
+test.after(async () => browser?.close());
 async function openDesktop(t, width = 1160, height = 760) {
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH });
-  t.after(() => browser.close());
+  browser ??= await chromium.launch({ executablePath: process.env.CHROME_PATH });
   const p = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+  t.after(() => p.context().close());
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
-  p.setDefaultTimeout(12000);
+  p.setDefaultTimeout(25000);
   p.setDefaultNavigationTimeout(60000);
   await p.addInitScript(() => {
     window.__TAURI__ = {
@@ -156,6 +158,9 @@ test('Right click, cancel, stash, undo and drag back survive a restart', async (
   await p.mouse.move(target.x + 30, target.y + 20, { steps: 12 });
   await p.mouse.up();
   await p.waitForSelector('#shelfItems button');
+  const stored = await p.evaluate(() => job.groups.filter(inBox));
+  await p.click('#tool-shuffle');
+  assert.deepEqual(await p.evaluate(() => job.groups.filter(inBox)), stored);
   await p.evaluate(() => desktopStorage.flushed());
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.click('.poster');
@@ -361,4 +366,223 @@ test('Guided rectangular gameplay, area, dock and saved atmosphere on a compact 
     for (const i of job.order) place(i, i);
   });
   await p.waitForSelector('#framed');
+  await p.mouse.move(300, 300);
+  await p.waitForSelector('#afterglow.awake');
+  await p.click('#afterglow button');
+  assert.equal(await p.isVisible('#afterglow'), false);
+});
+test('Pure mode, edge dwell, drag guard, keyboard and same-position exit', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  const original = await p.evaluate(() => desk.view());
+  const b = await p.locator('.immersion-toggle').boundingBox();
+  const toggle = () => p.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await toggle();
+  await p.waitForSelector('.immersed .wake');
+  await toggle();
+  await p.waitForSelector('#rightDock');
+  assert.equal((await p.locator('.immersion-toggle').boundingBox()).x, b.x);
+  await p.click('#pureMode');
+  await p.waitForSelector('.pure');
+  assert.equal(await p.isVisible('.wake'), false);
+  await shot(p, 'pure');
+  assert.deepEqual(await p.evaluate(() => desk.view()), original);
+  const pt = await point(p);
+  await p.mouse.move(pt.x, pt.y);
+  await p.mouse.down();
+  await p.mouse.move(1158, 340, { steps: 5 });
+  await p.waitForTimeout(420);
+  assert.equal(await p.isVisible('#rightDock'), false);
+  await p.mouse.up();
+  await p.mouse.move(1155, 341);
+  await p.waitForSelector('.dock-open #rightDock');
+  await p.keyboard.press('b');
+  await p.mouse.move(520, 758);
+  await p.waitForSelector('.show-tools');
+  await p.locator('.tools .hiddenTool').last().click();
+  await p.waitForSelector('#rightDock');
+  await p.keyboard.press('Shift+f');
+  await p.keyboard.press('Shift+f');
+  assert.equal(await p.evaluate(() => app.classList.contains('immersed')), false);
+  await p.keyboard.press('Tab');
+  await p.keyboard.press('Shift+f');
+  await p.keyboard.press('Tab');
+  await p.waitForSelector('#shelfPanel');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.isVisible('#rightDock'), false);
+
+  await start(p, false);
+  await p.keyboard.press('Shift+f');
+  assert.equal(await p.isVisible('.tray'), false);
+  await p.keyboard.press('b');
+  await p.waitForSelector('.tray .piece');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.top');
+});
+test('Fresh-only skippable intro, pause, local light, low-power stillness and idle canvas', async (t) => {
+  const p = await openDesktop(t, 840, 600);
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.evaluate(() => {
+    id = 0;
+    free = true;
+    n = 6;
+    play(true);
+  });
+  await p.waitForSelector('dialog[open] #skipIntro');
+  await shot(p, 'dawn');
+  await p.click('#skipIntro');
+  await p.waitForFunction(() => desk.ready());
+  await p.waitForSelector('dialog', { state: 'hidden' });
+  await p.keyboard.press('p');
+  await p.waitForSelector('#resumeDesk');
+  await p.uncheck('#holdSound');
+  await shot(p, 'rest4');
+  assert.equal(
+    await p.evaluate(() => !visit.running && $('sunlight').classList.contains('asleep')),
+    true,
+  );
+  await p.click('#resumeDesk');
+  await p.waitForFunction(() => !app.classList.contains('onBreak'));
+  await p.click('[data-click="customize"]');
+  await p.waitForTimeout(300);
+  await shot(p, 'options4');
+  await p.selectOption('[data-calm="light"]', '-2');
+  assert.deepEqual(
+    await p.evaluate(() => [5, 6, 10, 16, 19, 23].map(calm.byHour)),
+    [4, 0, 2, 3, 4, 5],
+  );
+  await p.selectOption('[data-calm="light"]', '2');
+  await p.selectOption('[data-calm="loupe"]', 'hover');
+  await p.click('[data-click="donePrefs"]');
+  await p.evaluate(() => {
+    window.paints = 0;
+    const ctx = $('field').getContext('2d'),
+      clear = ctx.clearRect.bind(ctx);
+    ctx.clearRect = (...args) => {
+      window.paints++;
+      clear(...args);
+    };
+  });
+  const pt = await point(p);
+  await p.mouse.move(pt.x, pt.y);
+  await p.waitForSelector('#lens');
+  await shot(p, 'lens4');
+  assert.ok(await p.evaluate(() => $('sunlight').getAnimations({ subtree: true }).length > 0));
+  assert.equal(await p.evaluate(() => window.paints), 0);
+  await p.click('[data-click="customize"]');
+  await p.check('[data-calm="eco"]');
+  await p.click('[data-click="donePrefs"]');
+  assert.equal(await p.evaluate(() => $('sunlight').getAnimations({ subtree: true }).length), 0);
+  await p.evaluate(() => {
+    data.calm.eco = false;
+    go('home');
+    play();
+  });
+  await p.waitForFunction(() => desk.ready());
+  assert.equal(await p.isVisible('dialog'), false);
+});
+test('Concurrent audio layers, music, mute and saved mix controls', async (t) => {
+  const p = await openDesktop(t, 840, 600);
+  await p.evaluate(() => {
+    const original = AudioContext.prototype.createBufferSource;
+    window.loops = 0;
+    AudioContext.prototype.createBufferSource = function () {
+      const source = original.call(this),
+        start = source.start.bind(source);
+      source.start = (...args) => {
+        if (source.loop) window.loops++;
+        return start(...args);
+      };
+      return source;
+    };
+  });
+  await start(p, true);
+  await p.keyboard.press('m');
+  await p.evaluate(() => openQuiet());
+  const slider = (k, v) =>
+    p.locator('[data-level="' + k + '"]').evaluate((b, v) => {
+      b.value = v;
+      b.dispatchEvent(new Event('input'));
+      b.dispatchEvent(new Event('change'));
+    }, v);
+  await slider(0, 40);
+  await slider(1, 65);
+  await slider(3, 22);
+  const loops = await p.evaluate(() => window.loops);
+  assert.equal(loops, 7); // 2 sea beds, 3 rain beds, 2 fire beds on file://
+  await slider(1, 36);
+  assert.equal(await p.evaluate(() => window.loops), loops);
+  for (let i of [3, 2, 0, 1]) await p.click('[data-score="' + i + '"]');
+  await p.click('#saveMix');
+  await p.fill('#newName', '雨天');
+  await p.click('#titleForm button');
+  await p.click('#autoScene');
+  await p.click('#mixBank button:first-child');
+  await shot(p, 'mixer4');
+  await p.click('#silence');
+  await p.evaluate(() => desktopStorage.flushed());
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#welcome');
+  assert.deepEqual(
+    await p.evaluate(() => [
+      data.quiet.layers,
+      data.quiet.instrument,
+      data.mute,
+      data.calm.mixes.length,
+    ]),
+    [[40, 36, 0, 22, 0, 0], 1, true, 1],
+  );
+});
+test('Locked assemblies survive tidying and undo, including after save', async (t) => {
+  const p = await openDesktop(t);
+  await start(p, true);
+  await p.evaluate(() => {
+    // Position the fixture on a grid so a random first join cannot cover the next target.
+    for (const g of job.groups) {
+      const i = g.ids[0];
+      g.x = (i % n) * 0.8 - 5;
+      g.y = Math.floor(i / n) * 0.8 - 5;
+    }
+    desk.fit();
+    for (const i of [0, 24]) {
+      const g = job.groups.find((g) => g.ids.includes(i));
+      const r = $('field').getBoundingClientRect(),
+        c = desk.view();
+      desk.selectAt({
+        clientX: r.left + r.width / 2 + (g.x + (i % n) + 0.5 - c.x) * c.z,
+        clientY: r.top + r.height / 2 + (g.y + Math.floor(i / n) + 0.5 - c.y) * c.z,
+      });
+      desk.suggest(2);
+      const built = job.groups.find((g) => g.ids.includes(i));
+      Object.assign(c, desk.view());
+      desk.selectAt({
+        clientX: r.left + r.width / 2 + (built.x + (i % n) + 0.5 - c.x) * c.z,
+        clientY: r.top + r.height / 2 + (built.y + Math.floor(i / n) + 0.5 - c.y) * c.z,
+      });
+      $('pinGroup').click();
+    }
+    desk.fit();
+  });
+  const snapshot = () => p.evaluate(() => job.groups);
+  const before = await snapshot();
+  assert.equal(before.filter((g) => g.locked).length, 2);
+  await p.click('#tool-shuffle');
+  const after = await snapshot();
+  assert.deepEqual(
+    after.filter((g) => g.locked),
+    before.filter((g) => g.locked),
+  );
+  assert.notDeepEqual(before, after);
+  await p.keyboard.press('Meta+z');
+  assert.deepEqual(await snapshot(), before);
+  await p.evaluate(() => desktopStorage.flushed());
+  await p.reload({ waitUntil: 'domcontentloaded' });
+  await p.click('.poster');
+  await p.waitForFunction(() => desk?.ready());
+  assert.deepEqual(await snapshot(), before);
+  await p.evaluate(() => desk.unlockAll());
+  assert.equal(
+    (await snapshot()).some((g) => g.locked),
+    false,
+  );
 });

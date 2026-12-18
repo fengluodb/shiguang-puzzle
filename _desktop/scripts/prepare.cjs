@@ -46,7 +46,7 @@ for (const name of scripts) {
       .replace('存储不可用，进度仅在本次打开时保留。', '本次进度暂时无法写入磁盘。');
   }
   if (name === 'memories.js') js = js.replace('仅保存在当前浏览器', '仅保存在这台 Mac 上');
-  write(name, require('./adapt.cjs')(name, js));
+  write(name, require('./calm.cjs')(name, require('./adapt.cjs')(name, js)));
 }
 write('style.css', read('style.css'));
 for (const file of [
@@ -56,6 +56,10 @@ for (const file of [
   'album.js',
   'album.css',
   'studio-mac.js',
+  'calm.js',
+  'calm.css',
+  'arrange.js',
+  'mixer.js',
 ])
   write(file, fs.readFileSync(path.join(desktop, file)));
 const policy =
@@ -70,11 +74,11 @@ write(
     .replace(/\?v=\d+/g, '')
     .replace(
       '<script src="app.js">',
-      '<script src="album.js"></script><script src="studio-mac.js"></script><script src="desktop.js"></script><script src="bridge.js">',
+      '<script src="album.js"></script><script src="studio-mac.js"></script><script src="desktop.js"></script><script src="arrange.js"></script><script src="mixer.js"></script><script src="calm.js"></script><script src="bridge.js">',
     )
     .replace(
       '</head>',
-      '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"></head>',
+      '<link rel="stylesheet" href="desktop.css"><link rel="stylesheet" href="album.css"><link rel="stylesheet" href="calm.css"></head>',
     )
-    .replace('慢慢拼，慢慢生活', '我的时光相册'),
+    .replace('慢慢拼，慢慢生活', '沉浸时光'),
 );

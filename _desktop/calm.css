@@ -1,0 +1,447 @@
+/* The puzzle remains a transparent, event-driven canvas above the lighting. */
+#app.game :is(#table, #mat)::before {
+  content: none;
+}
+#sunlight,
+#sunlight i,
+#sunlight b {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#sunlight {
+  overflow: hidden;
+  contain: strict;
+}
+#sunlight i {
+  inset: -6%;
+  animation: passage 24s steps(150) alternate infinite;
+}
+#sunlight b {
+  animation: shimmer 9s steps(60) infinite alternate;
+}
+#sunlight[data-light='0'] i {
+  background:
+    linear-gradient(
+      118deg,
+      transparent 7%,
+      #fff7d670 9% 21%,
+      transparent 23% 25%,
+      #fff7d685 27% 41%,
+      transparent 43% 45%,
+      #fff5c750 47% 61%,
+      transparent 64%
+    ),
+    radial-gradient(ellipse at 11% 8%, #fff6cc70, transparent 72%);
+  mask-image: linear-gradient(174deg, black 31%, #0002 34% 36%, black 39%, #0002 93%);
+  -webkit-mask-image: linear-gradient(174deg, black 31%, #0002 34% 36%, black 39%, #0002 93%);
+}
+#sunlight[data-light='0'] b,
+#sunlight[data-light='5'] b {
+  background:
+    radial-gradient(circle, #fffcdcbb 0.9px, transparent 2px) 5% 2%/159px 201px,
+    radial-gradient(circle, #fffde6aa 0.6px, transparent 2px) 61% 77%/109px 147px;
+  animation: floatDust 15s steps(105) infinite alternate;
+}
+#sunlight[data-light='1'] i {
+  background:
+    radial-gradient(ellipse at 17% 4%, #d2efffb0, transparent 58%),
+    linear-gradient(115deg, #99b5d344, #1d344330);
+}
+#sunlight[data-light='1'] b {
+  background:
+    radial-gradient(ellipse 2px 7px at 70% 30%, #e8f9ff88, transparent) 0 0/159px 167px,
+    radial-gradient(ellipse 1.7px 5px at 30% 70%, #e8f9ff70, transparent) 0 0/159px 167px;
+  animation: rainGlass 17s steps(153) infinite;
+  mask-image: linear-gradient(100deg, black, transparent 47%);
+}
+#sunlight[data-light='2'] i {
+  background:
+    radial-gradient(ellipse at 12% 86%, #fdffc243, transparent 46%),
+    radial-gradient(ellipse 10% 5% at 26% 14%, #112e2399, transparent),
+    radial-gradient(ellipse 16% 10% at 70% 20%, #faef9366, transparent),
+    radial-gradient(ellipse 7% 14% at 79% 38%, #0c2e20aa, transparent),
+    radial-gradient(ellipse 24% 15% at 91% 10%, #122e22aa, transparent);
+  animation-duration: 17s;
+}
+#sunlight[data-light='2'] b {
+  background:
+    radial-gradient(ellipse 20px 46px at 46% 50%, #06291959, transparent) 0 0/129px 174px,
+    radial-gradient(ellipse 44px 24px at 17% 70%, #132c2280, transparent) 0 0/150px 173px;
+  mask-image: radial-gradient(ellipse at 76% 0%, black, transparent 68%);
+  animation: leavesMac 7s steps(56) infinite alternate;
+}
+#sunlight[data-light='3'] i {
+  background:
+    linear-gradient(114deg, #66250940, transparent 60%),
+    radial-gradient(ellipse at 9% 105%, #ffa34398, transparent 57%);
+}
+#sunlight[data-light='3'] b {
+  background: radial-gradient(ellipse at 4% 76%, #ffc24faa, transparent 57%);
+  animation: embersMac 3.9s steps(8) infinite alternate;
+}
+#sunlight[data-light='4'] i {
+  background: radial-gradient(
+    ellipse at 36% 24%,
+    #ffd89260,
+    #ffb95424 29%,
+    transparent 60%,
+    #0b1d3180
+  );
+}
+#sunlight[data-light='4'] b {
+  background: radial-gradient(ellipse at 30% 21%, #fff3bf44, transparent 40%);
+}
+#sunlight[data-light='5'] i {
+  background:
+    radial-gradient(ellipse at 80% 10%, #bce5ff52, transparent 55%),
+    linear-gradient(35deg, #12324f55, transparent);
+}
+#app #sunlight.static > * {
+  animation: none;
+}
+#app #sunlight.asleep > * {
+  animation-play-state: paused;
+}
+@keyframes passage {
+  to {
+    transform: translate(4%, 2%) scale(1.035);
+    opacity: 0.74;
+  }
+}
+@keyframes shimmer {
+  from {
+    opacity: 0.46;
+  }
+  to {
+    opacity: 0.97;
+  }
+}
+@keyframes floatDust {
+  from {
+    transform: translate(-6px, 18px);
+    opacity: 0.22;
+  }
+  to {
+    transform: translate(19px, -29px);
+    opacity: 0.84;
+  }
+}
+@keyframes rainGlass {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  22%,
+  78% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(120px);
+  }
+}
+@keyframes leavesMac {
+  to {
+    transform: rotate(3deg) translateX(2%);
+    opacity: 0.6;
+  }
+}
+@keyframes embersMac {
+  0%,
+  66% {
+    opacity: 0.4;
+  }
+  23%,
+  78% {
+    opacity: 0.72;
+  }
+  51%,
+  100% {
+    opacity: 0.93;
+  }
+}
+
+#pureMode {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--mint);
+  color: var(--pine);
+  border-radius: 18px;
+  font-size: 13px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+@media (max-width: 940px) {
+  #app.game .top .extras {
+    gap: 1px;
+  }
+  #app.game .top .extras .round {
+    width: 34px;
+    min-width: 34px;
+  }
+}
+#app.game .top > b {
+  max-width: calc(100vw - 710px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#app.game:not(.immersed) .tools .hiddenTool,
+#app.pure :is(.wake, #pinGroup, #clearEdges, #scrollGuide, #reference.folded) {
+  display: none;
+}
+#app.immersed.dock-open #rightDock {
+  display: flex;
+}
+#app.desk.immersed.dock-open #rightDock,
+#app.pure:not(.desk) .tray {
+  position: fixed;
+  z-index: 14;
+  inset: 14px 12px 84px auto;
+  width: var(--dock);
+  height: auto;
+  box-shadow: 0 6px 28px #29241626;
+  background: var(--paper);
+}
+#app.pure:not(.desk) .tray {
+  width: clamp(310px, 33vw, 390px);
+  height: calc(100dvh - 98px);
+  align-self: stretch;
+  background: var(--surface);
+}
+#app.pure:not(.desk):not(.dock-open) .tray {
+  display: none;
+}
+#app.game.pure:not(.desk) {
+  --size: min(100dvh - 28px, 100vw - 44px);
+}
+#app.game.pure:not(.desk) .play > div:first-child {
+  padding: 0;
+}
+#app.game.immersed:not(.desk) .tools {
+  position: fixed;
+  width: min(93vw, 590px);
+  bottom: 12px;
+  max-width: none;
+  height: 60px;
+}
+#app.game.immersed .tools button {
+  flex: 1;
+}
+#app.game.immersed .tools {
+  z-index: 25;
+}
+#lens {
+  position: fixed;
+  pointer-events: none;
+  width: 144px;
+  height: 144px;
+  border-radius: 50%;
+  z-index: 28;
+  border: 4px solid var(--paper);
+  background: var(--bg);
+  box-shadow: 0 8px 29px #20291940;
+}
+.calmOptions,
+.stems {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.calmOptions {
+  font-size: 13px;
+  color: var(--ink);
+  margin: 18px 0 10px;
+}
+.calmOptions input,
+.restMac input {
+  accent-color: var(--pine);
+  margin: 0 8px 0 0;
+}
+.calmOptions label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 4px;
+}
+.calmOptions select {
+  font: inherit;
+  cursor: pointer;
+  background: var(--bg);
+  color: var(--pine);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+  flex: 1;
+}
+.preferencesMac small {
+  color: var(--sub);
+}
+dialog.mixMac {
+  width: min(600px, 92vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 24px 28px;
+}
+.mixMac .mix label {
+  grid-template-columns: 78px 1fr 30px;
+  min-height: 36px;
+  gap: 6px;
+}
+.mixMac .stems {
+  gap: 4px 24px;
+  background: var(--bg);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin: 7px 0 16px;
+}
+.mixMac .stems label {
+  font-size: 13px;
+  grid-template-columns: 67px 1fr 26px;
+}
+.mixMac .score,
+.soundTop,
+#mixBank {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+.mixMac .score button,
+.soundTop button,
+#mixBank button {
+  flex: 1;
+  font-size: 14px;
+  padding: 9px;
+  background: var(--bg);
+  color: var(--sub);
+  border-radius: 12px;
+}
+#mixBank {
+  flex-wrap: wrap;
+}
+#mixBank button {
+  color: var(--pine);
+  overflow-wrap: anywhere;
+}
+.mixMac #silence {
+  margin: 0;
+  height: 38px;
+}
+.mixMac [aria-pressed='true']:is(.score button, .soundTop button) {
+  color: var(--white, #fff);
+  background: var(--pine);
+}
+.mixMac .mix {
+  padding: 4px 0;
+}
+.mixMac .preference {
+  min-height: 40px;
+}
+dialog.dawnMac {
+  max-width: 90vw;
+  width: auto;
+  max-height: 94vh;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  box-shadow: none;
+}
+.dawnMac::backdrop,
+.restMac::backdrop {
+  background: #182a23ba;
+  backdrop-filter: blur(7px);
+}
+#skipIntro {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  color: white;
+  font: 500 23px var(--serif);
+  letter-spacing: 0.09em;
+  padding: 12px;
+}
+#skipIntro img {
+  max-width: 80vw;
+  height: min(65vh, 660px);
+  object-fit: contain;
+  box-shadow: 0 12px 40px #121f183b;
+  border-radius: 5px;
+  margin-bottom: 8px;
+  animation: introArt 2.35s ease-out both;
+}
+@keyframes introArt {
+  from {
+    transform: scale(0.96);
+    opacity: 0.35;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+#skipIntro small {
+  font: 14px system-ui;
+  opacity: 0.78;
+}
+dialog.restMac {
+  padding: 34px;
+  text-align: center;
+  width: min(380px, 90vw);
+}
+.restMac label {
+  font-size: 14px;
+  color: var(--sub);
+  display: block;
+  margin-bottom: 22px;
+}
+.breakIcon {
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  color: var(--pine);
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  margin: 0 auto 20px;
+}
+.breakIcon svg {
+  width: 32px;
+  height: 32px;
+}
+.afterglow .keepsake:after {
+  display: none;
+}
+#afterglow {
+  position: fixed;
+  bottom: 5vh;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  color: #fff;
+  background: #16372dd9;
+  box-shadow: 0 6px 32px #1d2b1d33;
+  padding: 9px 12px 9px 24px;
+  border-radius: 36px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.8s 1.4s;
+  font: 16px var(--serif);
+}
+#afterglow button {
+  background: var(--paper);
+  font: 14px system-ui;
+  color: var(--pine);
+  border-radius: 24px;
+  padding: 9px 16px;
+}
+#afterglow.awake,
+#afterglow:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  #afterglow {
+    transition: none;
+  }
+}
